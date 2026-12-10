@@ -52,6 +52,8 @@ test('Yoga is available as a 30-movement program with gentle warm-up and cool-do
   assert.ok(yoga.steps.slice(5, 24).some(step => step.level === 'Mittel'))
   assert.ok(yoga.steps.slice(5, 24).some(step => step.level === 'Schwer'))
   assert.ok(yoga.steps.slice(24).every(step => step.level === 'Leicht'))
+  assert.ok(yoga.steps.filter(step => step.pose.startsWith('floor-')).length >= 20)
+  assert.ok(['floor-table', 'floor-child', 'floor-prone', 'floor-supine', 'floor-bridge'].every(pose => yoga.steps.some(step => step.pose === pose)))
   assert.equal(selectedWorkout(yoga, [0, 5, 29]).id, 'yoga-custom-0-5-29')
 })
 

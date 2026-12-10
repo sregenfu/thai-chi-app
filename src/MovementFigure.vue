@@ -6,9 +6,11 @@ const gradientId = useId()
 const gold = `url(#${gradientId}-gold)`
 const silver = `url(#${gradientId}-silver)`
 const sitting = computed(() => props.pose.startsWith('sit'))
+const floorBased = computed(() => props.pose.startsWith('floor-'))
+const seated = computed(() => sitting.value || ['floor-seat', 'floor-staff', 'floor-fold'].includes(props.pose))
 const arms = computed(() => {
   if (props.motion === 'hands-in') {
-    const offset = sitting.value ? 20 : 0
+    const offset = seated.value ? 20 : 0
     return {
       left: [[147, 103 + offset], [133, 122 + offset], [153, 128 + offset]],
       right: [[173, 103 + offset], [187, 122 + offset], [167, 128 + offset]],
@@ -24,12 +26,16 @@ const arms = computed(() => {
       return { left: [[147, 123], [125, 130], [109, 117]], right: [[173, 123], [195, 130], [211, 117]] }
     case 'sit-reach':
       return { left: [[147, 123], [132, 103], [132, 80]], right: [[173, 123], [187, 149], [177, 164]] }
+    case 'floor-seat':
+    case 'floor-staff':
+    case 'floor-fold':
+      return { left: [[147, 123], [133, 149], [143, 164]], right: [[173, 123], [187, 149], [177, 164]] }
     case 'chair-stand':
       return props.motion === 'rise'
         ? { left: [[147, 103], [132, 130], [139, 153]], right: [[173, 103], [188, 130], [181, 153]] }
         : { left: [[147, 103], [128, 113], [111, 130]], right: [[173, 103], [188, 130], [181, 153]] }
     default:
-      return sitting.value
+      return seated.value
         ? { left: [[147, 123], [133, 149], [143, 164]], right: [[173, 123], [187, 149], [177, 164]] }
         : { left: [[147, 103], [132, 130], [139, 153]], right: [[173, 103], [188, 130], [181, 153]] }
   }
@@ -74,18 +80,65 @@ const arms = computed(() => {
         <text x="231" y="71" :fill="silver">太</text><text x="231" y="91" :fill="silver">极</text>
         <text x="78" y="193" font-size="30">静</text><text x="242" y="193" font-size="26" :fill="silver">心</text>
       </g>
+      <rect v-if="floorBased" x="59" y="205" width="202" height="25" rx="8" fill="#e1d4b8" fill-opacity=".2" />
       <ellipse cx="160" cy="239" rx="61" ry="5" fill="#141b17" fill-opacity=".24" />
       <path d="M66 242 Q160 256 254 242" fill="none" stroke="#b3a68a" stroke-opacity=".32" stroke-width="2" />
     </g>
 
-    <g v-if="sitting || (pose === 'chair-stand' && motion === 'rise')" aria-hidden="true" fill="none" stroke="#b6b9aa" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <g v-if="!floorBased && (sitting || (pose === 'chair-stand' && motion === 'rise'))" aria-hidden="true" fill="none" stroke="#b6b9aa" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
       <path d="M119 130 L119 181 L191 181 M124 181 L120 232 M187 181 L194 232" />
     </g>
-    <g v-else-if="pose === 'chair-stand'" aria-hidden="true" fill="none" stroke="#b6b9aa" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <g v-else-if="!floorBased && pose === 'chair-stand'" aria-hidden="true" fill="none" stroke="#b6b9aa" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
       <path d="M111 130 L111 180 L78 180 M106 180 L109 231 M81 180 L76 231" />
     </g>
     <g class="figure-person" :class="[`pose-${pose}`, motion && `motion-${motion}`]" aria-hidden="true">
-      <g v-if="sitting">
+      <g v-if="pose === 'floor-table'">
+        <path d="M174 127 Q155 133 136 132 L130 151 Q158 158 187 146 L198 136 Z" fill="#e0d4bc" />
+        <path d="M183 137 L195 166 L187 179 M143 147 L130 173 L127 185 M135 148 L150 174 L154 185" fill="none" stroke="#73776a" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <circle cx="207" cy="126" r="13" fill="#d8b398" />
+        <path d="M194 124 Q196 109 208 110 Q220 111 220 124 L214 120 L202 119 Z" fill="#4a4942" />
+        <path d="M185 178 L192 178 M122 185 L132 185 M150 185 L158 185" fill="none" stroke="#d5c9b0" stroke-width="7" stroke-linecap="round" />
+      </g>
+      <g v-else-if="pose === 'floor-child'">
+        <path d="M122 146 Q144 138 158 151 L176 169 L194 177 L187 193 Q158 192 137 177 L119 166 Z" fill="#e0d4bc" />
+        <path d="M123 157 Q103 166 119 188 L145 198 M143 172 Q134 187 149 199" fill="none" stroke="#73776a" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M186 178 L215 190 L245 194 M187 183 L218 199 L248 202" fill="none" stroke="#d8cbb1" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" />
+        <circle cx="205" cy="174" r="12" fill="#d8b398" />
+        <path d="M193 173 Q195 160 207 161 Q218 162 218 174 L211 169 L199 169 Z" fill="#4a4942" />
+      </g>
+      <g v-else-if="pose === 'floor-dog'">
+        <path d="M126 124 Q149 111 171 122 L194 144 L176 159 L148 147 L130 151 Z" fill="#e0d4bc" />
+        <path d="M181 145 L192 173 L186 190 M143 143 L132 171 L122 188 M133 146 L117 171 L105 188" fill="none" stroke="#73776a" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <circle cx="206" cy="142" r="12" fill="#d8b398" />
+        <path d="M195 140 Q197 127 208 128 Q220 129 220 141 L213 136 L201 136 Z" fill="#4a4942" />
+        <path d="M184 189 L195 189 M97 190 L111 190 M117 190 L128 190" fill="none" stroke="#d5c9b0" stroke-width="7" stroke-linecap="round" />
+      </g>
+      <g v-else-if="pose === 'floor-bridge'">
+        <path d="M210 174 Q188 166 168 146 Q154 134 140 151 L129 180 Q159 183 183 178 L211 185 Z" fill="#e0d4bc" />
+        <path d="M143 155 L120 185 L105 203 M158 151 L169 181 L188 202" fill="none" stroke="#73776a" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M104 204 L120 204 M181 204 L197 204 M204 183 L226 183" fill="none" stroke="#d5c9b0" stroke-width="7" stroke-linecap="round" />
+        <circle cx="232" cy="179" r="12" fill="#d8b398" />
+        <path d="M221 178 Q223 165 234 166 Q245 167 245 179 L238 174 L227 174 Z" fill="#4a4942" />
+        <path d="M110 191 Q160 208 218 194" fill="none" stroke="#555b51" stroke-opacity=".65" stroke-width="2" />
+      </g>
+      <g v-else-if="pose === 'floor-side-plank'">
+        <path d="M157 111 Q170 115 174 132 L170 172 L154 181 L143 153 L146 127 Z" fill="#e0d4bc" />
+        <path d="M158 174 L139 188 L112 188 M168 170 L190 183 L214 183" fill="none" stroke="#73776a" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M159 130 L138 156 L127 184 M173 133 L191 149 L204 161" fill="none" stroke="#d8cbb1" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" />
+        <circle cx="159" cy="98" r="12" fill="#d8b398" />
+        <path d="M147 98 Q149 84 160 85 Q172 86 172 98 L165 93 L153 93 Z" fill="#4a4942" />
+      </g>
+      <g v-else-if="pose === 'floor-seat'">
+        <path d="M147 158 Q136 171 127 185 L145 197 L160 184 L175 197 L193 185 Q184 170 173 158 Z" fill="#73776a" />
+        <path d="M133 185 Q148 179 160 190 Q172 179 187 185 L197 198 Q179 205 160 195 Q141 205 123 198 Z" fill="#686e61" />
+        <path d="M124 197 L116 204 M196 197 L204 204" fill="none" stroke="#d5c9b0" stroke-width="7" stroke-linecap="round" />
+      </g>
+      <g v-else-if="pose === 'floor-staff' || pose === 'floor-fold'">
+        <path d="M145 158 Q136 174 129 190 L144 198 L160 179 L175 198 L190 190 Q183 173 173 158 Z" fill="#73776a" />
+        <path d="M132 190 L104 204 L84 204 M187 190 L216 204 L237 204" fill="none" stroke="#73776a" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M83 204 L97 204 M231 204 L245 204" fill="none" stroke="#d5c9b0" stroke-width="7" stroke-linecap="round" />
+      </g>
+      <g v-else-if="sitting">
         <path d="M151 164 Q136 167 133 181 L140 190 L153 188 L159 180 L166 180 L171 189 L185 190 L188 181 Q183 168 169 164 Z" fill="#65695e" />
         <g class="figure-leg-left">
           <path d="M139 184 Q140 202 139 224 L151 225 Q154 205 152 188 Z" fill="#73776a" />
@@ -118,8 +171,8 @@ const arms = computed(() => {
         <path d="M160 177 L160 190" fill="none" stroke="#555b51" stroke-opacity=".65" stroke-width="1.5" />
       </g>
 
-      <g class="figure-upper">
-      <g :transform="sitting ? 'translate(0 20)' : undefined">
+      <g v-if="!['floor-table', 'floor-child', 'floor-dog', 'floor-bridge', 'floor-side-plank'].includes(pose)" class="figure-upper">
+      <g :transform="sitting || seated ? 'translate(0 20)' : undefined">
         <path d="M148 96 Q139 97 136 105 L139 130 L137 157 Q157 164 183 157 L181 130 L184 105 Q181 97 172 96 Z" fill="#e0d4bc" />
         <path d="M146 99 Q159 112 173 99 M160 109 L160 157 M139 149 Q160 154 181 149" fill="none" stroke="#b9a98c" stroke-opacity=".7" stroke-width="1.5" />
         <path d="M155 90 L155 99 Q160 105 165 99 L165 90" fill="#cfa889" />
