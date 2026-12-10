@@ -42,6 +42,19 @@ test('chair exercises retain legacy indices and add ordered phases and strength 
   assert.equal(selectedWorkout(chair, Array.from({ length: 15 }, (_, index) => index)).id, 'chair-yoga-15')
 })
 
+test('Yoga is available as a 30-movement program with gentle warm-up and cool-down sections', () => {
+  const yoga = programs.find(program => program.id === 'yoga')
+  assert.ok(yoga)
+  assert.equal(yoga.steps.length, 30)
+  assert.deepEqual(yoga.sections.map(section => section.title), ['Aufwärmen', 'Training', 'Cool Down'])
+  assert.deepEqual(yoga.sections.map(section => section.start), [0, 5, 24])
+  assert.ok(yoga.steps.slice(0, 5).every(step => step.level === 'Leicht'))
+  assert.ok(yoga.steps.slice(5, 24).some(step => step.level === 'Mittel'))
+  assert.ok(yoga.steps.slice(5, 24).some(step => step.level === 'Schwer'))
+  assert.ok(yoga.steps.slice(24).every(step => step.level === 'Leicht'))
+  assert.equal(selectedWorkout(yoga, [0, 5, 29]).id, 'yoga-custom-0-5-29')
+})
+
 test('tai chi and walking include warmup/training/cool-down sections with all levels', () => {
   for (const id of ['tai-chi', 'walking']) {
     const program = programs.find(item => item.id === id)
