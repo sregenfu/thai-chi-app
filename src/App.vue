@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { Activity, ArrowLeft, ArrowRight, Check, ChevronRight, CircleCheck, Footprints, Heart, History, LayoutDashboard, LogOut, Pause, PersonStanding, Play, ShieldCheck, Sparkles, Trophy, UserRound, Volume2, VolumeX } from '@lucide/vue'
 import MovementFigure from './MovementFigure.vue'
 import DailyDashboard from './DailyDashboard.vue'
@@ -7,6 +7,7 @@ import { programs, selectedWorkout, workoutTitle } from './workouts.js'
 import { STEP_DURATION_MS, formatTime, remainingTime } from './timer.js'
 
 const user = ref(null)
+const RotatingMovementFigure = defineAsyncComponent(() => import('./RotatingMovementFigure.vue'))
 const page = ref('dashboard')
 const activeWorkout = ref(null)
 const progress = ref({ steps: {}, selections: {}, completions: [], total: 0 })
@@ -333,7 +334,7 @@ onUnmounted(() => {
           <div v-else-if="activeProgram.id === 'yoga'" class="safety"><ShieldCheck :size="19" /><span>Für Bodenübungen eine rutschfeste Matte und bei Bedarf ein Kissen verwenden. Gehe nur auf den Boden und stehe wieder auf, wenn das sicher möglich ist; nutze dafür eine stabile Stütze. Alternativen im Sitzen sind jederzeit in Ordnung. Bei Schmerzen, Schwindel oder Unwohlsein pausieren; schwere Varianten sind freiwillig.</span></div>
           <div v-if="currentStep" class="step-progress" role="progressbar" :aria-valuenow="stepIndex" :aria-valuemax="activeWorkout.steps.length" aria-valuemin="0" aria-label="Abgeschlossene Schritte"><span :style="{ width: `${stepIndex / activeWorkout.steps.length * 100}%` }"></span></div>
           <div v-if="displayedStep" ref="workoutPanel" class="workout-layout">
-            <div class="illustration-panel"><span class="illustration-label">DEINE BEWEGUNG</span><MovementFigure :pose="displayedStep.pose" :motion="displayedStep.motion" /><span class="illustration-note">Vereinfachte Bewegung · keine vollständige Anleitung</span></div>
+            <div class="illustration-panel"><span class="illustration-label">DEINE BEWEGUNG</span><RotatingMovementFigure :pose="displayedStep.pose" :motion="displayedStep.motion" /><span class="illustration-note">Ziehen oder wischen, um die 3D-Figur zu drehen</span></div>
             <div class="instruction-panel">
               <span class="eyebrow">{{ previewIndex === null ? `ABSCHNITT ${String(stepIndex + 1).padStart(2, '0')}` : 'VORSCHAU · OHNE FORTSCHRITT' }}</span><h2>{{ displayedStep.title }} <span class="chinese-name" lang="zh-Hans">{{ displayedStep.chinese }}</span></h2><span class="exercise-level">{{ displayedStep.level || 'Leicht' }}</span><p class="instruction">{{ displayedStep.instruction }}</p>
               <div v-if="previewIndex !== null" class="preview-actions"><p>Dies ist nur eine Vorschau. Die Auswahl und der Trainingsfortschritt bleiben unverändert.</p><button class="button button-outline" @click="previewIndex = null">{{ currentStep ? 'Zurück zur Einheit' : 'Vorschau schließen' }}</button></div>
