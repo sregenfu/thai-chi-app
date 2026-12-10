@@ -8,6 +8,27 @@ const silver = `url(#${gradientId}-silver)`
 const sitting = computed(() => props.pose.startsWith('sit'))
 const floorBased = computed(() => props.pose.startsWith('floor-'))
 const seated = computed(() => sitting.value || ['floor-seat', 'floor-staff', 'floor-fold'].includes(props.pose))
+const sideViewPoses = new Set([
+  'walk',
+  'floor-table',
+  'floor-dog',
+  'floor-child',
+  'floor-bridge',
+  'floor-side-plank',
+  'floor-supine',
+  'floor-prone',
+  'floor-fold',
+])
+const perspective = computed(() => {
+  if (sideViewPoses.has(props.pose)) return 'side'
+  if (['shift', 'lower', 'chair-stand', 'floor-seat', 'floor-staff'].includes(props.pose) || sitting.value) return 'three-quarter'
+  return 'front'
+})
+const perspectiveLabel = computed(() => ({
+  front: 'Vorderansicht',
+  'three-quarter': 'Dreiviertelansicht',
+  side: 'Seitenansicht',
+}[perspective.value]))
 const arms = computed(() => {
   if (props.motion === 'hands-in') {
     const offset = seated.value ? 20 : 0
@@ -43,7 +64,7 @@ const arms = computed(() => {
 </script>
 
 <template>
-  <svg class="movement-figure" viewBox="0 0 320 280" role="img" aria-label="Vereinfachte Illustration einer Person bei der Bewegung">
+  <svg class="movement-figure" viewBox="0 0 320 280" role="img" :aria-label="`Animierte Illustration in ${perspectiveLabel}`">
     <defs>
       <linearGradient :id="`${gradientId}-gold`" x1="0" y1="0" x2="1" y2="1">
         <stop offset="0" stop-color="#6e4a1f" />
@@ -91,7 +112,23 @@ const arms = computed(() => {
     <g v-else-if="!floorBased && pose === 'chair-stand'" aria-hidden="true" fill="none" stroke="#b6b9aa" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
       <path d="M111 130 L111 180 L78 180 M106 180 L109 231 M81 180 L76 231" />
     </g>
+    <g :class="`figure-perspective figure-perspective-${perspective}`">
+    <g class="figure-scale">
     <g class="figure-person" :class="[`pose-${pose}`, motion && `motion-${motion}`]" aria-hidden="true">
+      <g v-if="pose === 'walk'">
+        <path d="M151 151 Q150 166 157 177 L162 188 L154 222 L168 225 L179 191 Q184 179 173 162 L169 151 Z" fill="#73776a" />
+        <path d="M153 221 L168 224 L168 232 Q160 236 148 233 Q146 230 153 221" fill="#d5c9b0" />
+        <path d="M165 153 Q174 166 176 181 L186 218 L198 215 L194 177 Q191 162 178 151 Z" fill="#686e61" />
+        <path d="M185 216 L198 213 Q207 219 210 225 Q204 230 192 226 Z" fill="#d5c9b0" />
+        <path d="M154 102 Q163 98 173 104 L178 151 Q164 159 150 151 Z" fill="#e0d4bc" />
+        <path d="M155 108 Q148 118 145 133 M171 107 Q181 118 179 132" fill="none" stroke="#d8cbb1" stroke-width="12" stroke-linecap="round" />
+        <path d="M145 133 L141 146 M179 132 L175 145" fill="none" stroke="#cfa889" stroke-width="7" stroke-linecap="round" />
+        <path d="M156 101 L156 94 Q162 88 168 94 L169 102" fill="#cfa889" />
+        <path d="M157 61 Q169 54 176 64 Q181 72 176 81 L170 89 L159 86 Q152 79 153 70 Z" fill="#d8b398" />
+        <path d="M153 72 Q149 56 160 53 Q174 50 179 62 Q181 69 177 77 L173 70 Q165 70 157 64 Z" fill="#4a4942" />
+        <path d="M175 72 Q180 73 181 75 Q179 77 175 78 M168 71 L170 71 M173 82 Q170 84 167 82" fill="none" stroke="#795e51" stroke-width="1.5" stroke-linecap="round" />
+      </g>
+      <g v-else>
       <g v-if="pose === 'floor-table'">
         <path d="M174 127 Q155 133 136 132 L130 151 Q158 158 187 146 L198 136 Z" fill="#e0d4bc" />
         <path d="M183 137 L195 166 L187 179 M143 147 L130 173 L127 185 M135 148 L150 174 L154 185" fill="none" stroke="#73776a" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
@@ -187,7 +224,10 @@ const arms = computed(() => {
         <circle class="figure-hand" :cx="arm[2][0]" :cy="arm[2][1]" r="4.6" fill="#d8b398" stroke="none" />
       </g>
       </g>
+      </g>
     </g>
+    </g>
+      </g>
 
     <g v-if="pose === 'lift' || pose === 'lower'" class="motion-hint" fill="none" stroke="#c6a96a" stroke-width="2" stroke-linecap="round">
       <path :d="pose === 'lift' ? 'M99 143 L99 112 M94 119 L99 112 L104 119' : 'M99 112 L99 143 M94 136 L99 143 L104 136'" />
