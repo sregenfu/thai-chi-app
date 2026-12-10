@@ -63,7 +63,6 @@ const materials = {
   hair: new THREE.MeshStandardMaterial({ color: 0x393a35, roughness: 0.75 }),
   eyes: new THREE.MeshStandardMaterial({ color: 0x423e38, roughness: 0.7 }),
   chair: new THREE.MeshStandardMaterial({ color: 0x9ca095, roughness: 0.82 }),
-  shoes: new THREE.MeshStandardMaterial({ color: 0x665d4f, roughness: 0.86 }),
 }
 
 function point(coordinates) {
@@ -77,7 +76,7 @@ function setPoints(points, entries) {
 function posePoints() {
   const points = {
     head: [0, 2.42, 0],
-    neck: [0, 2.14, 0],
+    neck: [0, 1.95, 0],
     shoulderL: [-0.3, 1.92, 0],
     shoulderR: [0.3, 1.92, 0],
     elbowL: [-0.48, 1.5, 0],
@@ -287,13 +286,24 @@ function addBone(parent, start, end, radius, material) {
   const to = point(end)
   const direction = new THREE.Vector3().subVectors(to, from)
   const length = direction.length()
-  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.78, radius, length, 16), material)
+  const mesh = new THREE.Mesh(
+    new THREE.CapsuleGeometry(radius, Math.max(0.01, length - radius * 1.35), 8, 16),
+    material,
+  )
   mesh.position.addVectors(from, to).multiplyScalar(0.5)
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize())
   mesh.castShadow = true
   mesh.receiveShadow = true
   parent.add(mesh)
   return mesh
+}
+
+function addLimb(parent, coordinates, radius, material) {
+  const curve = new THREE.CatmullRomCurve3(coordinates.map(point), false, 'centripetal')
+  const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, radius, 16, false), material)
+  mesh.castShadow = true
+  mesh.receiveShadow = true
+  parent.add(mesh)
 }
 
 function addJoint(parent, coordinates, radius, material) {
@@ -318,12 +328,12 @@ function addTorso(parent, start, end) {
   const direction = new THREE.Vector3().subVectors(to, from)
   const radius = 0.22
   const torso = new THREE.Mesh(
-    new THREE.CapsuleGeometry(radius, Math.max(0.01, direction.length() - radius * 2), 8, 16),
+    new THREE.CapsuleGeometry(radius, direction.length(), 8, 16),
     materials.clothing,
   )
   torso.position.addVectors(from, to).multiplyScalar(0.5)
   torso.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize())
-  torso.scale.set(1.18, 1, 0.9)
+  torso.scale.set(1.3, 1, 0.9)
   torso.castShadow = true
   torso.receiveShadow = true
   parent.add(torso)
@@ -355,7 +365,7 @@ function buildFigure() {
   const shoulders = point(points.shoulderL).add(point(points.shoulderR)).multiplyScalar(0.5)
   const hips = point(points.hipL).add(point(points.hipR)).multiplyScalar(0.5)
   addTorso(figureRoot, hips.toArray(), shoulders.toArray())
-  addBone(figureRoot, points.neck, points.head, 0.095, materials.skin)
+  addBone(figureRoot, points.neck, points.head, 0.105, materials.skin)
   addJoint(figureRoot, points.head, 0.16, materials.skin)
   for (const x of [-0.15, 0.15]) {
     addJoint(figureRoot, [points.head[0] + x, points.head[1], points.head[2]], 0.035, materials.skin)
@@ -367,28 +377,18 @@ function buildFigure() {
   for (const x of [-0.055, 0.055]) {
     addJoint(figureRoot, [points.head[0] + x, points.head[1] + 0.005, points.head[2] + 0.145], 0.012, materials.eyes)
   }
-  addJoint(figureRoot, hips.toArray(), 0.22, materials.trousers)
-  addJoint(figureRoot, points.shoulderL, 0.09, materials.clothing)
-  addJoint(figureRoot, points.shoulderR, 0.09, materials.clothing)
-  addBone(figureRoot, points.shoulderL, points.elbowL, 0.078, materials.clothing)
-  addBone(figureRoot, points.elbowL, points.wristL, 0.06, materials.skin)
-  addBone(figureRoot, points.shoulderR, points.elbowR, 0.078, materials.clothing)
-  addBone(figureRoot, points.elbowR, points.wristR, 0.06, materials.skin)
+  const pelvis = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 16), materials.trousers)
+  pelvis.scale.set(0.31, 0.24, 0.22)
+  pelvis.position.copy(hips)
+  figureRoot.add(pelvis)
+  addLimb(figureRoot, [points.shoulderL, points.elbowL, points.wristL], 0.075, materials.clothing)
+  addLimb(figureRoot, [points.shoulderR, points.elbowR, points.wristR], 0.075, materials.clothing)
   addHand(figureRoot, points.elbowL, points.wristL)
   addHand(figureRoot, points.elbowR, points.wristR)
-  addBone(figureRoot, points.hipL, points.kneeL, 0.105, materials.trousers)
-  addBone(figureRoot, points.kneeL, points.ankleL, 0.082, materials.trousers)
-  addBone(figureRoot, points.hipR, points.kneeR, 0.105, materials.trousers)
-  addBone(figureRoot, points.kneeR, points.ankleR, 0.082, materials.trousers)
-  addBone(figureRoot, points.ankleL, points.toeL, 0.072, materials.shoes)
-  addBone(figureRoot, points.ankleR, points.toeR, 0.072, materials.shoes)
-  for (const name of ['elbowL', 'elbowR', 'wristL', 'wristR', 'kneeL', 'kneeR', 'ankleL', 'ankleR']) {
-    const isArmJoint = name.startsWith('elbow')
-    const isSkinJoint = name.startsWith('wrist') || name.startsWith('ankle')
-    const radius = name.startsWith('wrist') ? 0.052 : isArmJoint ? 0.068 : isSkinJoint ? 0.07 : 0.08
-    const material = isArmJoint ? materials.clothing : isSkinJoint ? materials.skin : materials.trousers
-    addJoint(figureRoot, points[name], radius, material)
-  }
+  addLimb(figureRoot, [points.hipL, points.kneeL, points.ankleL], 0.092, materials.trousers)
+  addLimb(figureRoot, [points.hipR, points.kneeR, points.ankleR], 0.092, materials.trousers)
+  addBone(figureRoot, points.ankleL, points.toeL, 0.07, materials.skin)
+  addBone(figureRoot, points.ankleR, points.toeR, 0.07, materials.skin)
   if (props.pose.startsWith('sit') || props.pose === 'chair-stand') addChair(figureRoot)
 }
 
