@@ -277,7 +277,7 @@ onUnmounted(() => {
   <div v-else-if="!user" class="auth-layout">
     <div class="auth-story">
       <div class="brand"><span class="brand-symbol">✦</span><span>still <i>&</i> stark<small>BEWEGUNG IN DEINEM TEMPO</small></span></div>
-      <div class="auth-story-content"><span class="eyebrow">ZEIT FÜR DICH</span><h1>Ein kleiner Schritt.<br><em>Ein gutes Gefühl.</em></h1><p>Entdecke sanfte Bewegung, finde deinen Rhythmus und schenke dir einen Moment der Ruhe.</p><div class="story-line"></div><span class="story-foot">TAI CHI &nbsp; · &nbsp; WALKING &nbsp; · &nbsp; STUHL YOGA</span></div>
+      <div class="auth-story-content"><span class="eyebrow">ZEIT FÜR DICH</span><h1>Ein kleiner Schritt.<br><em>Ein gutes Gefühl.</em></h1><p>Entdecke sanfte Bewegung, finde deinen Rhythmus und schenke dir einen Moment der Ruhe.</p><div class="story-line"></div><span class="story-foot">TAI CHI &nbsp; · &nbsp; WALKING &nbsp; · &nbsp; STUHL YOGA &nbsp; · &nbsp; YOGA</span></div>
       <MovementFigure pose="lift" />
     </div>
     <main class="auth-panel">
