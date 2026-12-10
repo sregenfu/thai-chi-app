@@ -514,19 +514,26 @@ onUnmounted(() => {
       <MovementFigure :pose="pose" :motion="motion" />
       <span>{{ renderError }}</span>
     </div>
-    <canvas
-      v-else
-      ref="canvas"
-      class="rotating-figure-canvas"
-      role="img"
-      tabindex="0"
-      :aria-label="`Drehbare 3D-Figur, aktuelle Ansicht: ${viewName}. Ziehen, wischen oder mit den Pfeiltasten drehen.`"
-      @pointerdown="pointerDown"
-      @pointermove="pointerMove"
-      @pointerup="pointerUp"
-      @pointercancel="pointerUp"
-      @keydown="keydown"
-    />
+    <div v-else class="rotating-figure-visual">
+      <MovementFigure
+        class="rotating-figure-backdrop"
+        :pose="pose"
+        :motion="motion"
+        aria-hidden="true"
+      />
+      <canvas
+        ref="canvas"
+        class="rotating-figure-canvas"
+        role="img"
+        tabindex="0"
+        :aria-label="`Drehbare 3D-Figur, aktuelle Ansicht: ${viewName}. Ziehen, wischen oder mit den Pfeiltasten drehen.`"
+        @pointerdown="pointerDown"
+        @pointermove="pointerMove"
+        @pointerup="pointerUp"
+        @pointercancel="pointerUp"
+        @keydown="keydown"
+      />
+    </div>
     <div v-if="!renderError" class="rotation-controls" aria-label="Ansicht der Figur steuern">
       <button type="button" aria-label="Figur nach links drehen" @click="rotateBy(-Math.PI / 4)">Links</button>
       <span aria-live="polite">{{ viewName }}</span>
