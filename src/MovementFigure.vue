@@ -112,7 +112,7 @@ const arms = computed(() => {
     <g v-else-if="!floorBased && pose === 'chair-stand'" aria-hidden="true" fill="none" stroke="#b6b9aa" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
       <path d="M111 130 L111 180 L78 180 M106 180 L109 231 M81 180 L76 231" />
     </g>
-    <g :class="`figure-perspective figure-perspective-${perspective}`">
+    <g :class="['figure-perspective', `figure-perspective-${perspective}`, pose === 'floor-table' && motion === 'bird-dog' && 'figure-perspective-bird-dog']">
     <g class="figure-scale">
     <g class="figure-person" :class="[`pose-${pose}`, motion && `motion-${motion}`]" aria-hidden="true">
       <g v-if="pose === 'walk'">
@@ -131,14 +131,14 @@ const arms = computed(() => {
       <g v-else>
       <g v-if="pose === 'floor-table'">
         <g v-if="motion === 'bird-dog'" fill="none" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M127 136 Q112 127 98 125 L80 125" stroke="#686e61" stroke-width="10" />
-          <path d="M181 137 Q193 151 193 166 L190 191" stroke="#686e61" stroke-width="10" />
-          <path d="M137 140 Q128 153 130 168 L136 191" stroke="#73776a" stroke-width="11" />
+          <path d="M137 140 Q125 151 125 165 L131 191" stroke="#73776a" stroke-width="11" />
+          <path d="M181 137 Q191 151 193 166" stroke="#d8cbb1" stroke-width="11" />
+          <path d="M193 166 L190 191" stroke="#cfa889" stroke-width="8" />
         </g>
         <g v-else fill="none" stroke-linecap="round" stroke-linejoin="round">
           <path d="M122 137 Q112 149 109 162 Q108 174 114 191 M180 137 Q188 149 190 162 Q192 175 187 191" stroke="#686e61" stroke-width="10" />
         </g>
-        <path d="M111 128 Q128 113 151 120 Q170 116 188 122 L200 130 L194 144 Q175 149 157 145 Q137 148 116 140 Z" fill="#e0d4bc" />
+        <path d="M111 128 Q128 115 149 119 Q173 120 188 123 L200 130 L194 144 Q175 149 155 145 Q136 148 116 140 Z" fill="#e0d4bc" />
         <path d="M188 123 Q195 116 202 119 L205 130 Q198 134 190 139 Z" fill="#cfa889" />
         <path d="M201 100 Q210 94 219 100 Q226 105 222 113 L230 117 Q228 120 222 120 Q218 128 210 128 Q201 127 198 118 Q196 108 201 100 Z" fill="#d8b398" />
         <path d="M199 111 Q196 101 204 95 Q215 90 223 98 Q227 104 223 112 L218 105 Q210 107 203 102 Z" fill="#4a4942" />
@@ -146,9 +146,10 @@ const arms = computed(() => {
         <g v-if="motion === 'bird-dog'" fill="none" stroke-linecap="round" stroke-linejoin="round">
           <path d="M190 137 Q211 138 231 137" stroke="#d8cbb1" stroke-width="11" />
           <path d="M226 137 L239 137" stroke="#cfa889" stroke-width="8" />
-          <path d="M127 140 Q111 145 98 144 L82 144" stroke="#73776a" stroke-width="11" />
-          <path d="M84 144 L73 144" stroke="#d5c9b0" stroke-width="7" />
+          <path d="M121 135 Q104 133 90 133 L82 133" stroke="#73776a" stroke-width="11" />
+          <path d="M84 133 L73 133" stroke="#d5c9b0" stroke-width="7" />
           <path d="M234 133 L241 133 L242 140 L234 140 Z" fill="#d8b398" stroke="none" />
+          <path d="M184 194 Q190 191 196 194 L197 199 L183 199 Z" fill="#d8b398" stroke="none" />
         </g>
         <g v-else fill="none" stroke-linecap="round" stroke-linejoin="round">
           <path d="M135 139 Q129 150 129 163 Q129 177 136 191 M192 137 Q200 150 201 163 Q201 177 195 191" stroke="#73776a" stroke-width="11" />
