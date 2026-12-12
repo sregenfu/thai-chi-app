@@ -3,8 +3,10 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { Activity, ArrowLeft, ArrowRight, Check, ChevronRight, CircleCheck, Footprints, Heart, History, LayoutDashboard, LogOut, Pause, PersonStanding, Play, ShieldCheck, Sparkles, Trophy, UserRound, Volume2, VolumeX } from '@lucide/vue'
 import MovementFigure from './MovementFigure.vue'
 import DailyDashboard from './DailyDashboard.vue'
+import AchievementStats from './AchievementStats.vue'
 import { programs, selectedWorkout, workoutTitle } from './workouts.js'
 import { STEP_DURATION_MS, formatTime, remainingTime } from './timer.js'
+import { activityLevels } from './calories.js'
 
 const user = ref(null)
 const page = ref('dashboard')
@@ -12,7 +14,7 @@ const activeWorkout = ref(null)
 const progress = ref({ steps: {}, selections: {}, completions: [], total: 0 })
 const authMode = ref('login')
 const form = reactive({ name: '', email: '', password: '', weight: '', height: '' })
-const profile = reactive({ name: '', email: '', weight: '', height: '' })
+const profile = reactive({ name: '', email: '', startWeight: '', startWeightDate: '', weight: '', height: '', birthDate: '', energyFormula: '', activityLevel: '', stepGoal: '' })
 const error = ref('')
 const notice = ref('')
 const busy = ref(false)
@@ -139,7 +141,7 @@ function numbers(source) {
   return { ...source, weight: source.weight === '' || source.weight === null ? null : Number(source.weight), height: source.height === '' || source.height === null ? null : Number(source.height) }
 }
 function copyProfile() {
-  Object.assign(profile, { name: user.value.name, email: user.value.email, weight: user.value.weight ?? '', height: user.value.height ?? '' })
+  Object.assign(profile, { name: user.value.name, email: user.value.email, startWeight: user.value.startWeight ?? '', startWeightDate: user.value.startWeightDate ?? '', weight: user.value.weight ?? '', height: user.value.height ?? '', birthDate: user.value.birthDate ?? '', energyFormula: user.value.energyFormula ?? '', activityLevel: user.value.activityLevel ?? '', stepGoal: user.value.stepGoal ?? '' })
 }
 async function authenticate() {
   clearMessages(); busy.value = true
@@ -168,6 +170,7 @@ function navigate(destination) {
   window.scrollTo({ top: 0, behavior: 'auto' })
 }
 function openWorkout(program) {
+  if (program.defaultRepetitions && repetitions.value === 6) repetitions.value = program.defaultRepetitions
   const indices = progress.value.selections[program.id] ?? [0, 1, 2, 3, 4]
   activeWorkout.value = selectedWorkout(program, indices)
   remaining.value = STEP_DURATION_MS
@@ -246,8 +249,9 @@ async function completeStep() {
 async function saveProfile() {
   clearMessages(); busy.value = true
   try {
-    const result = await request('/api/profile', { method: 'PUT', body: JSON.stringify(numbers(profile)) })
+    const result = await request('/api/profile', { method: 'PUT', body: JSON.stringify({ ...numbers(profile), startWeight: profile.startWeight === '' ? null : Number(profile.startWeight) }) })
     user.value = result.user
+    copyProfile()
     notice.value = 'Dein Profil wurde gespeichert.'
   } catch (e) { error.value = e.message } finally { busy.value = false }
 }
@@ -311,7 +315,7 @@ onUnmounted(() => {
     <div class="main-wrap">
       <main class="content">
         <p v-if="error" class="alert error" role="alert">{{ error }}</p><p v-if="notice" class="alert success" role="status">{{ notice }}</p>
-        <DailyDashboard v-if="['dashboard', 'programs', 'workout', 'finished'].includes(page)" :request="request" :completed-count="progress.total" @weight-changed="user.weight = $event; copyProfile()">
+        <DailyDashboard v-if="['dashboard', 'programs', 'workout', 'finished'].includes(page)" :request="request" :user="user" :completed-count="progress.total" @weight-changed="user = $event; copyProfile()">
         <template v-if="page === 'dashboard'">
           <div class="section-intro"><div><span class="eyebrow">DEIN PERSÖNLICHER RAUM</span><h1>Hallo, <em>{{ user.name }}.</em></h1><p>Schön, dass du dir heute Zeit für dich nimmst.</p></div><div class="date-mark">BEWEGUNG<br><strong>MIT GEFÜHL</strong></div></div>
           <section class="hero-card"><div class="hero-copy"><span class="eyebrow light">DEIN MOMENT DER RUHE</span><h2>Finde deine<br><em>innere Balance.</em></h2><p>Sanfte Bewegung, bewusste Schritte und Zeit nur für dich. Starte dort, wo es sich gut anfühlt.</p><button class="button button-gold" @click="navigate('programs')">Übungen entdecken <ArrowRight :size="17" /></button></div><div class="hero-art"><div class="art-orbit"></div><MovementFigure pose="lift" /><span>IN DEINEM TEMPO</span></div></section>
@@ -331,9 +335,10 @@ onUnmounted(() => {
           <div class="duration-setting"><label for="duration">Dauer der Einheit</label><select id="duration" :value="activeWorkout.minutes" :disabled="workoutStarted || busy || selectionSaving" @change="changeDuration"><option v-if="!activeWorkout.minutes" :value="0" disabled>Keine Bewegung gewählt</option><option v-for="minutes in activeProgram.steps.length" :key="minutes" :value="minutes">{{ minutes }} {{ minutes === 1 ? 'Minute' : 'Minuten' }}{{ presetProgress(minutes) ? ` · Schritt ${presetProgress(minutes) + 1} offen` : '' }}</option></select><button v-if="activeWorkout.minutes && activeWorkout.indices.some((index, position) => index !== position)" class="button button-outline" :disabled="workoutStarted || busy || selectionSaving" @click="updateSelection(firstExercises(activeWorkout.minutes))">Erste {{ activeWorkout.minutes }} auswählen</button><p>Bei der Minutenwahl werden die ersten Bewegungen ausgewählt. Unten kannst du sie ändern: Jede gewählte Bewegung dauert eine Minute.</p><p v-if="stepIndex && !workoutStarted">Diese Zusammenstellung wurde unterbrochen. Du setzt bei Schritt {{ stepIndex + 1 }} fort.</p><p v-if="selectionSaving" role="status">Übungsauswahl wird gespeichert …</p></div>
           <div v-if="activeProgram.id === 'chair-yoga'" class="safety"><ShieldCheck :size="19" /><span>Nutze einen stabilen Stuhl ohne Rollen, möglichst mit der Lehne an einer Wand. Halte dich im Stand sicher fest und atme weiter. Schwere Übungen sind optional; mache Pausen oder wähle leichtere Varianten. Bei Schmerzen, Schwindel oder Unsicherheit unterbrechen; bei gesundheitlichen Fragen vorher ärztlichen Rat einholen.</span></div>
           <div v-else-if="activeProgram.id === 'yoga'" class="safety"><ShieldCheck :size="19" /><span>Für Bodenübungen eine rutschfeste Matte und bei Bedarf ein Kissen verwenden. Gehe nur auf den Boden und stehe wieder auf, wenn das sicher möglich ist; nutze dafür eine stabile Stütze. Alternativen im Sitzen sind jederzeit in Ordnung. Bei Schmerzen, Schwindel oder Unwohlsein pausieren; schwere Varianten sind freiwillig.</span></div>
+          <div v-else-if="activeProgram.defaultRepetitions" class="safety"><ShieldCheck :size="19" /><span>Beginne langsam und mache Pausen, auch vor Ablauf der Minute. Nutze einen stabilen Stuhl ohne Rollen und genügend freien Platz. <template v-if="activeProgram.id === 'krafttraining'">Beginne ohne Gewicht oder mit 0,5 kg; 1 kg nur, wenn die Bewegung gut kontrollierbar bleibt. Lege Hanteln vor Übungen mit Stütze sicher ab. Atme weiter und halte die Luft nicht an. </template>Bei Schmerzen, Schwindel oder Unsicherheit unterbrechen; bei gesundheitlichen Fragen vorher ärztlichen Rat einholen.</span></div>
           <div v-if="currentStep" class="step-progress" role="progressbar" :aria-valuenow="stepIndex" :aria-valuemax="activeWorkout.steps.length" aria-valuemin="0" aria-label="Abgeschlossene Schritte"><span :style="{ width: `${stepIndex / activeWorkout.steps.length * 100}%` }"></span></div>
           <div v-if="displayedStep" ref="workoutPanel" class="workout-layout">
-            <div class="illustration-panel"><span class="illustration-label">DEINE BEWEGUNG</span><MovementFigure :pose="displayedStep.pose" :motion="displayedStep.motion" /><span class="illustration-note">Bewegung und Ansicht wechseln passend zur Übung</span></div>
+            <div class="illustration-panel"><span class="illustration-label">DEINE BEWEGUNG</span><MovementFigure :pose="displayedStep.pose" :motion="displayedStep.motion" :dumbbells="!!displayedStep.dumbbells" /><span class="illustration-note">Schematische Darstellung – Anleitung beachten</span></div>
             <div class="instruction-panel">
               <span class="eyebrow">{{ previewIndex === null ? `ABSCHNITT ${String(stepIndex + 1).padStart(2, '0')}` : 'VORSCHAU · OHNE FORTSCHRITT' }}</span><h2>{{ displayedStep.title }} <span class="chinese-name" lang="zh-Hans">{{ displayedStep.chinese }}</span></h2><span class="exercise-level">{{ displayedStep.level || 'Leicht' }}</span><p class="instruction">{{ displayedStep.instruction }}</p>
               <div v-if="previewIndex !== null" class="preview-actions"><p>Dies ist nur eine Vorschau. Die Auswahl und der Trainingsfortschritt bleiben unverändert.</p><button class="button button-outline" @click="previewIndex = null">{{ currentStep ? 'Zurück zur Einheit' : 'Vorschau schließen' }}</button></div>
@@ -377,12 +382,32 @@ onUnmounted(() => {
         <template v-else-if="page === 'history'">
           <div class="section-intro"><div><span class="eyebrow">DEIN WEG</span><h1>Deine <em>Erfolge.</em></h1><p>Jede abgeschlossene Einheit ist ein Moment für dich.</p></div></div>
           <div class="history-summary"><strong>{{ progress.total }}</strong><span>abgeschlossene {{ progress.total === 1 ? 'Einheit' : 'Einheiten' }}</span></div>
+          <AchievementStats :request="request" :user="user" />
           <div v-if="progress.completions.length" class="history-list"><article v-for="(item, index) in progress.completions" :key="`${item.completedAt}-${index}`"><span class="program-icon"><Check :size="19" /></span><div><strong>{{ workoutTitle(item.workout) }}</strong><small>Einheit abgeschlossen</small></div><time :datetime="item.completedAt">{{ dateLabel(item.completedAt) }}</time></article><p v-if="progress.total > progress.completions.length" class="history-note">Hier siehst du deine letzten {{ progress.completions.length }} Einheiten.</p></div>
           <div v-else class="empty-card"><Sparkles :size="24" /><h2>Dein erster Schritt wartet.</h2><p>Abgeschlossene Übungen erscheinen hier.</p><button class="button button-gold" @click="navigate('programs')">Übungen entdecken <ArrowRight :size="17" /></button></div>
         </template>
         <template v-else-if="page === 'profile'">
           <div class="section-intro"><div><span class="eyebrow">GANZ PERSÖNLICH</span><h1>Dein <em>Profil.</em></h1><p>Deine Angaben bleiben auf diesem Computer.</p></div></div>
-          <form class="profile-card form-grid" @submit.prevent="saveProfile"><h2>Persönliche Angaben</h2><p>Gewicht und Größe sind freiwillig und werden nicht für Bewertungen verwendet.</p><label>Dein Name<input v-model="profile.name" required maxlength="80" autocomplete="name"></label><label>E-Mail-Adresse<input v-model="profile.email" type="email" required maxlength="254" autocomplete="email"></label><div class="form-row"><label>Gewicht in kg <small>freiwillig</small><input v-model="profile.weight" type="number" min="20" max="500" step="0.1"></label><label>Größe in cm <small>freiwillig</small><input v-model="profile.height" type="number" min="80" max="250" step="0.1"></label></div><button class="button button-gold" :disabled="busy">Änderungen speichern <Check :size="17" /></button><div class="privacy"><ShieldCheck :size="18" /><span>Die lokale Datenbank ist nicht verschlüsselt. Schütze den Zugang zu deinem Computer und sichere die Daten regelmäßig.</span></div></form>
+          <form class="profile-card form-grid" @submit.prevent="saveProfile">
+            <h2>Persönliche Angaben</h2>
+            <p>Die Angaben zu Körpermaßen und Kalorienberechnung sind freiwillig.</p>
+            <label>Dein Name<input v-model="profile.name" required maxlength="80" autocomplete="name"></label>
+            <label>E-Mail-Adresse<input v-model="profile.email" type="email" required maxlength="254" autocomplete="email"></label>
+            <div class="form-row">
+              <label>Startgewicht in kg <small>Erster Wert im Gewichtsverlauf</small><input v-model="profile.startWeight" type="number" min="20" max="500" step="0.1" :required="user.startWeight !== null"></label>
+              <label>Startdatum <small>Freiwillig; leer lassen, wenn unbekannt</small><input v-model="profile.startWeightDate" type="date"></label>
+            </div>
+            <div class="form-row">
+              <label>Aktuelles Gewicht in kg <small>freiwillig</small><input v-model="profile.weight" type="number" min="20" max="500" step="0.1"></label>
+              <label>Größe in cm <small>freiwillig</small><input v-model="profile.height" type="number" min="80" max="250" step="0.1"></label>
+            </div>
+            <label>Tagesschrittziel <small>Freiwillig; Änderungen gelten ab dieser Woche, frühere Wochen bleiben erhalten.</small><input v-model.number="profile.stepGoal" type="number" min="1" max="200000" step="1" placeholder="z. B. 5000"></label>
+            <label>Geburtsdatum <small>Freiwillig; für die Altersberechnung bei Erwachsenen</small><input v-model="profile.birthDate" type="date"></label>
+            <label>Formel für den Ruheumsatz <small>Die verwendete Formel bietet nur diese zwei Varianten. Ohne Auswahl wird kein Tagesumsatz berechnet.</small><select v-model="profile.energyFormula"><option value="">Nicht angegeben</option><option value="female">Weibliche Formel</option><option value="male">Männliche Formel</option></select></label>
+            <label>Alltägliche Aktivität <small>Typische Bewegung ist darin bereits enthalten.</small><select v-model="profile.activityLevel"><option value="">Nicht angegeben</option><option v-for="level in activityLevels" :key="level.id" :value="level.id">{{ level.label }}</option></select></label>
+            <button class="button button-gold" :disabled="busy">Änderungen speichern <Check :size="17" /></button>
+            <div class="privacy"><ShieldCheck :size="18" /><span>Die lokale Datenbank ist nicht verschlüsselt. Schütze den Zugang zu deinem Computer und sichere die Daten regelmäßig.</span></div>
+          </form>
         </template>
         <footer>STILL & STARK <span>✦</span> EIN MOMENT NUR FÜR DICH</footer>
       </main>

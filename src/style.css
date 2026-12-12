@@ -2,9 +2,6 @@
 @media(max-width:900px){.app-shell{grid-template-columns:1fr}.sidebar{position:fixed;left:0;top:0;bottom:0;z-index:10;width:245px;transform:translateX(-100%);transition:transform .2s}.sidebar.open{transform:translateX(0);box-shadow:10px 0 40px #0003}.mobile-menu{display:block;background:none;border:0;color:#586056;margin-right:14px}.topbar{justify-content:flex-start}.topbar-user{margin-left:auto}.content{padding-top:32px}.auth-story{padding:35px 7%}.auth-story h1{font-size:42px}.program-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.auth-layout{grid-template-columns:1fr}.auth-story{min-height:250px;padding:25px}.auth-story-content{padding:30px 0 5px}.auth-story h1{font-size:36px;margin:13px 0}.auth-story p{font-size:12px}.story-line,.story-foot{display:none}.auth-panel{padding:38px 23px}.auth-card h2{font-size:30px}.content{padding-left:18px;padding-right:18px}.date-mark{display:none}.hero-card{grid-template-columns:1fr}.hero-copy{padding:30px}.hero-art{min-height:200px}.hero-art .movement-figure{height:190px}.stats-row{grid-template-columns:1fr}.stats-row>div{padding:14px 18px;border-right:0;border-bottom:1px solid #ede7dd}.program-grid{grid-template-columns:1fr}.workout-layout{grid-template-columns:1fr}.illustration-panel{min-height:300px}.instruction-panel{padding:25px}.workout-heading{align-items:flex-start;gap:10px}.step-badge{white-space:nowrap}.history-list time{font-size:10px}.topbar-title{font-size:9px}.topbar-user span{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
-.movement-figure .pose-floor-supine,.movement-figure .pose-floor-prone{transform-origin:160px 160px;transform:translateY(38px) rotate(-90deg)}
-.movement-figure .pose-floor-prone{transform:translateY(38px) rotate(90deg)}
-.movement-figure .pose-floor-fold .figure-upper{transform-origin:160px 155px;transform:translateY(20px) rotate(32deg)}
 .figure-perspective{transform-box:view-box;transform-origin:center;transition:transform .65s ease-in-out}
 .figure-scale{transform-box:view-box;transform-origin:160px 150px;transform:scale(1.15)}
 .figure-perspective-bird-dog{transform:scaleX(-1)}
@@ -111,6 +108,7 @@ body {
   paint-order: stroke fill;
   filter: drop-shadow(1px 2px 1px #121713);
 }
+.achievement-stats{margin:0 0 24px}.achievement-stats h2{font-size:28px;margin-bottom:12px}.weight-change,.stats-note{font-size:12px;line-height:1.6;color:#646b60;margin:0 0 10px}.stats-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}.stat-chart{min-width:0;padding:20px;border:1px solid #c9bd9f;border-radius:5px;background:linear-gradient(145deg,#fffefa,#eee8dc);box-shadow:var(--metal-inset),var(--metal-shadow)}.stat-chart h3{font-size:21px}.stat-chart>p{font-size:11px;color:#72796e;margin:5px 0 14px}.chart-svg,.chart-bars{display:block;width:100%;height:130px;color:#9c7b43;border-bottom:1px solid #c9bd9f}.chart-bars{display:flex;align-items:end;gap:2px}.chart-column{height:100%;flex:1;display:flex;align-items:end}.chart-column span{display:block;width:100%;min-height:2px;background:#a58955}.chart-dates,.chart-details{font-size:11px;color:#6b7268}.chart-dates{display:flex;justify-content:space-between;margin-top:6px}.chart-details{margin-top:12px}.chart-details summary{cursor:pointer;color:#80683e;font-weight:700}.chart-details ul{max-height:200px;overflow:auto;list-style:none;padding:0;margin:8px 0 0}.chart-details li{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid #e5dfd3}.stat-chart .chart-empty{min-height:80px;padding-top:20px}@media(max-width:700px){.stats-grid{grid-template-columns:1fr}}
 .daily-entry, .daily-result, .program-card, .stats-row,
 .duration-setting, .exercise-list, .profile-card, .history-list,
 .finished-card, .empty-card {
@@ -244,11 +242,35 @@ body {
 .figure-arm-left, .figure-arm-right, .figure-leg-left, .figure-leg-right {
   transform-box: view-box;
 }
-.pose-lift .figure-arm-left, .pose-lower .figure-arm-left, .pose-open .figure-arm-left {
+.figure-forearm-left, .figure-forearm-right { transform-box: view-box; }
+.figure-shin-left, .figure-shin-right { transform-box: view-box; }
+.motion-curl .figure-forearm-left { animation: curl-left 4s ease-in-out infinite alternate; }
+.motion-curl .figure-forearm-right { animation: curl-right 4s ease-in-out infinite alternate; }
+.motion-curl-alternate .figure-forearm-left { animation: curl-alternate-left 8s ease-in-out infinite; }
+.motion-curl-alternate .figure-forearm-right { animation: curl-alternate-right 8s ease-in-out infinite; }
+.pose-sit-row .figure-arm-left, .pose-sit-row .figure-arm-right { animation: row-arm 4s ease-in-out infinite alternate; }
+.pose-sit-row .figure-forearm-left, .pose-sit-row .figure-forearm-right { animation: row-forearm 4s ease-in-out infinite alternate; }
+.pose-lateral-raise .figure-arm-left { animation: lateral-left 4s ease-in-out infinite alternate; }
+.pose-lateral-raise .figure-arm-right { animation: lateral-right 4s ease-in-out infinite alternate; }
+.figure-fingers { transform-box: fill-box; transform-origin: center top; animation: fingers-open 3s ease-in-out infinite alternate; }
+@keyframes row-arm { from { transform: rotate(0); } to { transform: rotate(55deg); } }
+@keyframes row-forearm { from { transform: rotate(0); } to { transform: rotate(-55deg); } }
+@keyframes lateral-left { from { transform: rotate(0); } to { transform: rotate(35deg); } }
+@keyframes lateral-right { from { transform: rotate(0); } to { transform: rotate(-35deg); } }
+@keyframes fingers-open { from { opacity: .25; transform: scaleX(.3); } to { opacity: 1; transform: scaleX(1); } }
+@keyframes curl-left { to { transform: rotate(-100deg); } }
+@keyframes curl-right { to { transform: rotate(100deg); } }
+@keyframes curl-alternate-left { 0%, 50%, 100% { transform: rotate(0); } 25% { transform: rotate(-100deg); } }
+@keyframes curl-alternate-right { 0%, 50%, 100% { transform: rotate(0); } 75% { transform: rotate(100deg); } }
+.pose-lift .figure-arm-left { animation: lift-left 4s ease-in-out infinite alternate; }
+.pose-lift .figure-arm-right { animation: lift-right 4s ease-in-out infinite alternate; }
+@keyframes lift-left { from { transform: rotate(0); } to { transform: rotate(70deg); } }
+@keyframes lift-right { from { transform: rotate(0); } to { transform: rotate(70deg); } }
+.pose-lower .figure-arm-left, .pose-open .figure-arm-left {
   transform-origin: 147px 103px;
   animation: left-arm 4s ease-in-out infinite alternate;
 }
-.pose-lift .figure-arm-right, .pose-lower .figure-arm-right, .pose-open .figure-arm-right {
+.pose-lower .figure-arm-right, .pose-open .figure-arm-right {
   transform-origin: 173px 103px;
   animation: right-arm 4s ease-in-out infinite alternate;
 }
@@ -261,17 +283,37 @@ body {
   animation: right-arm 4s ease-in-out infinite alternate;
 }
 .pose-walk .figure-leg-left {
-  transform-origin: 152px 157px;
-  animation: left-leg 2s ease-in-out infinite alternate;
+  animation: march-left 4s ease-in-out infinite;
 }
 .pose-walk .figure-leg-right {
-  transform-origin: 168px 157px;
-  animation: right-leg 2s ease-in-out infinite alternate;
+  animation: march-right 4s ease-in-out infinite;
 }
+.pose-walk .figure-shin-left { animation: march-knee-left 4s ease-in-out infinite; }
+.pose-walk .figure-shin-right { animation: march-knee-right 4s ease-in-out infinite; }
+.pose-walk .figure-arm-left { animation: march-arm-left 4s ease-in-out infinite; }
+.pose-walk .figure-arm-right { animation: march-arm-right 4s ease-in-out infinite; }
+.pose-heel-tap .figure-leg-left { animation: heel-tap-left 4s ease-in-out infinite; }
+.pose-heel-tap .figure-leg-right { animation: heel-tap-right 4s ease-in-out infinite; }
+.pose-side-step .figure-leg-left { animation: side-step-left 4s ease-in-out infinite; }
+.pose-side-step .figure-leg-right { animation: side-step-right 4s ease-in-out infinite; }
+.pose-side-step-together .figure-leg-left { animation: side-together-left 8s ease-in-out infinite; }
+.pose-side-step-together .figure-leg-right { animation: side-together-right 8s ease-in-out infinite; }
+.movement-figure .figure-person.pose-side-step-together { animation: side-together-shift 8s ease-in-out infinite; }
+@keyframes march-left { 0%, 50%, 100% { transform: rotate(0); } 25% { transform: rotate(30deg); } }
+@keyframes march-right { 0%, 50%, 100% { transform: rotate(0); } 75% { transform: rotate(30deg); } }
+@keyframes march-knee-left { 0%, 50%, 100% { transform: rotate(0); } 25% { transform: rotate(-55deg); } }
+@keyframes march-knee-right { 0%, 50%, 100% { transform: rotate(0); } 75% { transform: rotate(-55deg); } }
+@keyframes march-arm-left { 0%, 50%, 100% { transform: rotate(0); } 25% { transform: rotate(-20deg); } 75% { transform: rotate(20deg); } }
+@keyframes march-arm-right { 0%, 50%, 100% { transform: rotate(0); } 25% { transform: rotate(20deg); } 75% { transform: rotate(-20deg); } }
+@keyframes heel-tap-left { 0%, 50%, 100% { transform: rotate(0); } 25% { transform: rotate(18deg); } }
+@keyframes heel-tap-right { 0%, 50%, 100% { transform: rotate(0); } 75% { transform: rotate(18deg); } }
+@keyframes side-step-left { 0%, 50%, 100% { transform: rotate(0); } 25% { transform: rotate(12deg); } }
+@keyframes side-step-right { 0%, 50%, 100% { transform: rotate(0); } 75% { transform: rotate(-12deg); } }
+@keyframes side-together-left { 0%, 25%, 50%, 75%, 100% { transform: rotate(0); } 12.5% { transform: rotate(12deg); } 62.5% { transform: rotate(-12deg); } }
+@keyframes side-together-right { 0%, 25%, 50%, 75%, 100% { transform: rotate(0); } 37.5% { transform: rotate(-12deg); } 87.5% { transform: rotate(12deg); } }
+@keyframes side-together-shift { 0%, 50%, 100% { transform: translateX(0); } 25% { transform: translateX(-12px); } 75% { transform: translateX(12px); } }
 @keyframes left-arm { from { transform: rotate(-35deg); } to { transform: rotate(0); } }
 @keyframes right-arm { from { transform: rotate(35deg); } to { transform: rotate(0); } }
-@keyframes left-leg { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
-@keyframes right-leg { from { transform: rotate(7deg); } to { transform: rotate(-7deg); } }
 .figure-upper, .figure-foot-left, .figure-foot-right, .figure-hand { transform-box: view-box; }
 .motion-shoulders .figure-upper { animation: shoulders 3s ease-in-out infinite alternate; }
 .motion-wrists .figure-hand { animation: wrist-circle 3s ease-in-out infinite; }
@@ -317,7 +359,7 @@ body {
   transform-origin: 160px 150px;
   animation: torso-turn 4s ease-in-out infinite;
 }
-@keyframes shoulders { from { transform: translateY(0); } to { transform: translateY(-4px); } }
+@keyframes shoulders { from { transform: scaleY(1); } to { transform: scaleY(.95); } }
 @keyframes wrist-circle {
   0%, 100% { transform: translate(0, 0); }
   25% { transform: translate(4px, -2px); }
@@ -344,26 +386,60 @@ body {
 .motion-march .figure-leg-right, .motion-march-hold .figure-leg-right {
   animation: seated-march-right 4s ease-in-out infinite;
 }
-.motion-knees .figure-leg-left, .motion-knees-hold .figure-leg-left {
-  transform-origin: 145px 187px;
+.motion-knees .figure-shin-left, .motion-knees-hold .figure-shin-left {
   animation: seated-knee-left 4s ease-in-out infinite;
 }
-.motion-knees .figure-leg-right, .motion-knees-hold .figure-leg-right {
-  transform-origin: 175px 187px;
+.motion-knees .figure-shin-right, .motion-knees-hold .figure-shin-right {
   animation: seated-knee-right 4s ease-in-out infinite;
 }
 .motion-march-hold .figure-leg-left, .motion-march-hold .figure-leg-right,
-.motion-knees-hold .figure-leg-left, .motion-knees-hold .figure-leg-right { animation-duration: 6s; }
+.motion-knees-hold .figure-shin-left, .motion-knees-hold .figure-shin-right { animation-duration: 6s; }
 .motion-back-leg .figure-leg-left { animation: back-leg-left 4s ease-in-out infinite; }
 .motion-back-leg .figure-leg-right { animation: back-leg-right 4s ease-in-out infinite; }
 .movement-figure .figure-person.motion-rise {
   transform-origin: 160px 232px;
   animation: chair-rise 5s ease-in-out infinite alternate;
 }
-@keyframes seated-march-left { 0%, 50%, 100% { transform: translateY(0); } 25% { transform: translateY(-13px); } }
-@keyframes seated-march-right { 0%, 50%, 100% { transform: translateY(0); } 75% { transform: translateY(-13px); } }
-@keyframes seated-knee-left { 0%, 50%, 100% { transform: scaleY(1); } 25% { transform: scaleY(.65); } }
-@keyframes seated-knee-right { 0%, 50%, 100% { transform: scaleY(1); } 75% { transform: scaleY(.65); } }
+@keyframes seated-march-left { 0%, 50%, 100% { transform: rotate(0); } 25% { transform: rotate(10deg); } }
+@keyframes seated-march-right { 0%, 50%, 100% { transform: rotate(0); } 75% { transform: rotate(-10deg); } }
+@keyframes seated-knee-left { 0%, 50%, 100% { transform: rotate(0); } 25% { transform: rotate(40deg); } }
+@keyframes seated-knee-right { 0%, 50%, 100% { transform: rotate(0); } 75% { transform: rotate(-40deg); } }
 @keyframes back-leg-left { 0%, 50%, 100% { transform: scaleY(1); } 25% { transform: scaleY(.8); } }
 @keyframes back-leg-right { 0%, 50%, 100% { transform: scaleY(1); } 75% { transform: scaleY(.8); } }
 @keyframes chair-rise { from { transform: scaleY(.76); } to { transform: scaleY(1); } }
+.form-grid select { width: 100%; min-height: 47px; border: 1px solid #ded9ce; background: #fffefa; color: #292d2a; padding: 0 13px; font: inherit; }
+.form-grid select:focus-visible { outline: 3px solid #bd9952; outline-offset: 3px; }
+.energy-result p { margin-bottom: 7px; }
+.daily-result .step-goal-reached { display: flex; align-items: center; gap: 6px; color: #947009; font-weight: 700; }
+.stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+.stats-charts { grid-column: span 2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; min-width: 0; }
+.step-calendar { min-width: 0; padding: 20px; margin: 0; border: 1px solid #c9bd9f; border-radius: 5px; background: #fffdfa; }
+.step-calendar > p { margin: 7px 0; color: #646b60; font-size: 12px; line-height: 1.6; }
+.step-calendar-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin: 20px 0 10px; }
+.step-calendar-header h3 { font-size: 20px; }
+.step-calendar-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: #4d554b; font-size: 12px; }
+.step-calendar-nav button { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid #d5ccba; background: #fffefa; color: #725a30; }
+.step-calendar-nav label { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.step-calendar-nav input { min-height: 36px; min-width: 0; max-width: 140px; border: 1px solid #d5ccba; background: #fffefa; padding: 4px; font: inherit; }
+.step-calendar-nav input:focus-visible { outline: 3px solid #bd9952; outline-offset: 3px; }
+.step-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.step-week-day { display: grid; justify-items: center; gap: 5px; padding: 9px 2px; background: #f5f1e9; color: #555e53; font-size: 11px; }
+.step-star, .step-week-total svg { color: #a6a8a2; display: inline-flex; vertical-align: middle; }
+.step-star.achieved, .step-week-total svg.achieved { color: #d3a519; }
+.week-weight { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 2px; margin-top: 4px; color: #555e53; font-size: 10px; font-weight: 700; }
+.week-weight.loss { color: #26713a; }
+.week-weight.gain { color: #ad3030; }
+.step-month-scroll { overflow-x: auto; }
+.step-month { width: 100%; min-width: 250px; border-collapse: collapse; table-layout: fixed; text-align: center; color: #4d554b; font-size: 12px; }
+.step-month th, .step-month td { border: 1px solid #e6dfd0; padding: 8px 3px; }
+.step-month th { background: #f5f1e9; font-weight: 700; }
+.step-month td time { display: block; margin-bottom: 4px; }
+.step-month .other-month { opacity: .48; }
+.step-week-total strong { margin-left: 4px; }
+@media(max-width:900px) {
+  .stats-grid { grid-template-columns: minmax(0, 1fr); }
+  .stats-charts { grid-column: auto; }
+}
+@media(max-width:700px) {
+  .stats-charts { grid-template-columns: minmax(0, 1fr); }
+}

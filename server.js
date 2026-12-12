@@ -6,6 +6,8 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { getWorkout, programs, selectedWorkout } from './src/workouts.js'
 import { foods } from './src/foods.js'
+import { activityLevels, ageOn, trainingTypes } from './src/calories.js'
+import { weekStart } from './src/statistics.js'
 
 const root = path.dirname(fileURLToPath(import.meta.url))
 const port = Number(process.env.PORT || 5190)
@@ -38,9 +40,17 @@ db.exec(`
     user_id INTEGER NOT NULL REFERENCES users(id), day TEXT NOT NULL,
     count INTEGER NOT NULL, PRIMARY KEY (user_id, day)
   );
+  CREATE TABLE IF NOT EXISTS step_goal_history (
+    user_id INTEGER NOT NULL REFERENCES users(id), week TEXT NOT NULL,
+    goal INTEGER, PRIMARY KEY (user_id, week)
+  );
   CREATE TABLE IF NOT EXISTS daily_training (
     id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id),
     day TEXT NOT NULL, name TEXT NOT NULL, minutes INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS weight_entries (
+    id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id),
+    day TEXT NOT NULL, weight REAL NOT NULL, date_unknown INTEGER NOT NULL DEFAULT 0
   );
   CREATE TABLE IF NOT EXISTS goals (
     id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id),
@@ -55,6 +65,21 @@ db.exec(`
     name TEXT NOT NULL, grams REAL NOT NULL, kcal_per_100 REAL NOT NULL
   );
 `)
+for (const [table, columns] of Object.entries({
+  users: [['birth_date', 'TEXT'], ['energy_formula', 'TEXT'], ['activity_level', 'TEXT'], ['step_goal', 'INTEGER']],
+  daily_training: [['activity', 'TEXT']],
+})) {
+  const existing = new Set(db.prepare(`PRAGMA table_info(${table})`).all().map(column => column.name))
+  for (const [name, type] of columns) {
+    if (!existing.has(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`)
+  }
+}
+db.prepare(`INSERT INTO weight_entries (user_id, day, weight, date_unknown)
+  SELECT id, ?, weight, 1 FROM users
+  WHERE weight IS NOT NULL AND NOT EXISTS (SELECT 1 FROM weight_entries WHERE user_id = users.id)`).run(today().day)
+db.prepare(`INSERT INTO step_goal_history (user_id, week, goal)
+  SELECT id, ?, step_goal FROM users
+  WHERE step_goal IS NOT NULL AND NOT EXISTS (SELECT 1 FROM step_goal_history WHERE user_id = users.id)`).run(weekStart(today().day))
 const sessions = new Map()
 const sessionLifetime = 12 * 60 * 60 * 1000
 
@@ -84,7 +109,26 @@ function userFromRequest(req) {
   const session = sessions.get(token)
   if (!session) return null
   if (session.expires <= Date.now()) { sessions.delete(token); return null }
-  return db.prepare('SELECT id, name, email, weight, height FROM users WHERE id = ?').get(session.userId) || null
+  return userById(session.userId)
+}
+
+function userById(id) {
+  return db.prepare(`SELECT id, name, email, weight, height, birth_date AS birthDate, step_goal AS stepGoal,
+    energy_formula AS energyFormula, activity_level AS activityLevel,
+    (SELECT weight FROM weight_entries WHERE user_id = users.id ORDER BY id LIMIT 1) AS startWeight,
+    (SELECT CASE WHEN date_unknown = 0 THEN day ELSE NULL END FROM weight_entries WHERE user_id = users.id ORDER BY id LIMIT 1) AS startWeightDate,
+    (SELECT date_unknown FROM weight_entries WHERE user_id = users.id ORDER BY id LIMIT 1) AS startWeightDateUnknown
+    FROM users WHERE id = ?`).get(id) || null
+}
+
+function recordWeight(userId, weight) {
+  if (weight !== null) db.prepare('INSERT INTO weight_entries (user_id, day, weight) VALUES (?, ?, ?)').run(userId, today().day, weight)
+}
+
+function updateWeight(user, weight) {
+  if (weight === user.weight) return
+  db.prepare('UPDATE users SET weight = ? WHERE id = ?').run(weight, user.id)
+  recordWeight(user.id, weight)
 }
 
 function createSession(res, user) {
@@ -142,7 +186,7 @@ function dailyFor(user) {
     day,
     steps: db.prepare('SELECT count FROM daily_steps WHERE user_id = ? AND day = ?').get(user.id, day)?.count ?? null,
     weight: db.prepare('SELECT weight FROM users WHERE id = ?').get(user.id).weight,
-    training: db.prepare('SELECT id, name, minutes FROM daily_training WHERE user_id = ? AND day = ? ORDER BY id DESC').all(user.id, day),
+    training: db.prepare('SELECT id, name, minutes, activity FROM daily_training WHERE user_id = ? AND day = ? ORDER BY id DESC').all(user.id, day),
     workouts: db.prepare('SELECT workout, completed_at AS completedAt FROM completions WHERE user_id = ? AND completed_at >= ? AND completed_at < ? ORDER BY id DESC').all(user.id, start, end),
     goals: db.prepare('SELECT id, title, completed FROM goals WHERE user_id = ? ORDER BY id DESC').all(user.id).map(goal => ({ ...goal, completed: Boolean(goal.completed) })),
     meals: meals.map(meal => {
@@ -150,6 +194,15 @@ function dailyFor(user) {
       return { ...meal, ingredients: items, kcal: items.reduce((sum, item) => sum + item.grams * item.kcalPer100 / 100, 0) }
     }),
   }
+}
+
+function statisticsFor(userId) {
+  const weights = db.prepare('SELECT day, weight, date_unknown AS dateUnknown FROM weight_entries WHERE user_id = ? ORDER BY id').all(userId)
+  const steps = db.prepare('SELECT day, count FROM daily_steps WHERE user_id = ? ORDER BY day').all(userId)
+  const stepGoals = db.prepare('SELECT week, goal FROM step_goal_history WHERE user_id = ? ORDER BY week').all(userId)
+  const training = db.prepare('SELECT day, SUM(minutes) AS minutes FROM daily_training WHERE user_id = ? GROUP BY day ORDER BY day').all(userId)
+  const completions = db.prepare("SELECT date(completed_at, 'localtime') AS day, COUNT(*) AS count FROM completions WHERE user_id = ? GROUP BY day ORDER BY day").all(userId)
+  return { day: today().day, weights, steps, stepGoals, training, completions }
 }
 
 function text(value, label) {
@@ -194,15 +247,22 @@ const server = http.createServer(async (req, res) => {
       if (db.prepare('SELECT id FROM users WHERE email = ?').get(profile.email)) throw new HttpError(409, 'Für diese E-Mail-Adresse gibt es bereits ein Konto.')
       const salt = randomBytes(16).toString('hex')
       const hash = scryptSync(input.password, salt, 64).toString('hex')
-      const result = db.prepare('INSERT INTO users (name, email, salt, password_hash, weight, height) VALUES (?, ?, ?, ?, ?, ?)').run(profile.name, profile.email, salt, hash, profile.weight, profile.height)
-      return createSession(res, { id: Number(result.lastInsertRowid), ...profile })
+      db.exec('BEGIN')
+      let id
+      try {
+        const result = db.prepare('INSERT INTO users (name, email, salt, password_hash, weight, height) VALUES (?, ?, ?, ?, ?, ?)').run(profile.name, profile.email, salt, hash, profile.weight, profile.height)
+        id = Number(result.lastInsertRowid)
+        recordWeight(id, profile.weight)
+        db.exec('COMMIT')
+      } catch (error) { db.exec('ROLLBACK'); throw error }
+      return createSession(res, userById(id))
     }
     if (url.pathname === '/api/login' && req.method === 'POST') {
       const input = await body(req)
       if (typeof input.email !== 'string' || typeof input.password !== 'string' || input.password.length > 256) throw new HttpError(400, 'Bitte gib E-Mail und Passwort ein.')
       const record = db.prepare('SELECT * FROM users WHERE email = ?').get(input.email.trim().toLowerCase())
       if (!record || !timingSafeEqual(scryptSync(input.password, record.salt, 64), Buffer.from(record.password_hash, 'hex'))) throw new HttpError(401, 'E-Mail oder Passwort ist falsch.')
-      return createSession(res, { id: record.id, name: record.name, email: record.email, weight: record.weight, height: record.height })
+      return createSession(res, userById(record.id))
     }
     if (url.pathname === '/api/logout' && req.method === 'POST') {
       const token = (req.headers.cookie || '').split(';').map(part => part.trim()).find(part => part.startsWith('taichi_session='))?.slice('taichi_session='.length)
@@ -211,13 +271,65 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/api/profile' && req.method === 'PUT') {
       const user = requireUser(req)
-      const profile = validateProfile(await body(req))
+      const input = await body(req)
+      const profile = validateProfile(input)
+      const birthDate = input.birthDate === undefined ? user.birthDate : input.birthDate === '' ? null : input.birthDate
+      if (birthDate !== null) {
+        const date = typeof birthDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(birthDate) ? new Date(`${birthDate}T00:00:00Z`) : new Date(NaN)
+        const age = Number.isNaN(date.getTime()) ? null : ageOn(birthDate, today().day)
+        if (age === null || date.toISOString().slice(0, 10) !== birthDate || age < 18 || age > 120) throw new HttpError(400, 'Bitte gib ein gültiges Geburtsdatum für Erwachsene zwischen 18 und 120 Jahren ein.')
+      }
+      const energyFormula = input.energyFormula === undefined ? user.energyFormula : input.energyFormula === '' ? null : input.energyFormula
+      if (energyFormula !== null && !['female', 'male'].includes(energyFormula)) throw new HttpError(400, 'Bitte wähle eine gültige Formel für den Ruheumsatz.')
+      const activityLevel = input.activityLevel === undefined ? user.activityLevel : input.activityLevel === '' ? null : input.activityLevel
+      if (activityLevel !== null && !activityLevels.some(level => level.id === activityLevel)) throw new HttpError(400, 'Bitte wähle ein gültiges Aktivitätsniveau.')
+      const stepGoal = input.stepGoal === undefined ? user.stepGoal : input.stepGoal === '' || input.stepGoal === null
+        ? null : boundedNumber(input.stepGoal, 1, 200000, 'das Tagesschrittziel', true)
+      const startWeight = input.startWeight === undefined ? user.startWeight
+        : input.startWeight === null || input.startWeight === '' ? null
+          : boundedNumber(input.startWeight, 20, 500, 'das Startgewicht in kg')
+      const startWeightDate = input.startWeightDate === '' ? null : input.startWeightDate
+      if (startWeightDate !== undefined && startWeightDate !== null) {
+        const date = typeof startWeightDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(startWeightDate) ? new Date(`${startWeightDate}T00:00:00Z`) : new Date(NaN)
+        if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== startWeightDate || startWeightDate > today().day) throw new HttpError(400, 'Bitte gib ein gültiges Startdatum ein, das nicht in der Zukunft liegt.')
+      }
+      if (user.startWeight !== null && startWeight === null) throw new HttpError(400, 'Das Startgewicht kann nicht entfernt werden, solange ein Gewichtsverlauf vorhanden ist.')
       const other = db.prepare('SELECT id FROM users WHERE email = ? AND id != ?').get(profile.email, user.id)
       if (other) throw new HttpError(409, 'Für diese E-Mail-Adresse gibt es bereits ein Konto.')
-      db.prepare('UPDATE users SET name = ?, email = ?, weight = ?, height = ? WHERE id = ?').run(profile.name, profile.email, profile.weight, profile.height, user.id)
-      return respond(res, 200, { user: { id: user.id, ...profile } })
+      db.exec('BEGIN')
+      try {
+        if (startWeight !== null && startWeight !== user.startWeight) {
+          const first = db.prepare('SELECT id FROM weight_entries WHERE user_id = ? ORDER BY id LIMIT 1').get(user.id)
+          if (first) {
+            const count = db.prepare('SELECT COUNT(*) AS count FROM weight_entries WHERE user_id = ?').get(user.id).count
+            db.prepare('UPDATE weight_entries SET weight = ? WHERE id = ? AND user_id = ?').run(startWeight, first.id, user.id)
+            if (count === 1 && profile.weight === user.weight && user.weight !== null && startWeight !== user.weight) recordWeight(user.id, user.weight)
+          } else {
+            db.prepare('INSERT INTO weight_entries (user_id, day, weight, date_unknown) VALUES (?, ?, ?, 1)').run(user.id, today().day, startWeight)
+          }
+        }
+        updateWeight(user, profile.weight)
+        if (startWeightDate !== undefined && (startWeightDate !== null || user.startWeight !== null)) {
+          const first = db.prepare('SELECT id FROM weight_entries WHERE user_id = ? ORDER BY id LIMIT 1').get(user.id)
+          if (!first && startWeightDate !== null) throw new HttpError(400, 'Bitte gib für das Startdatum auch ein Gewicht ein.')
+          if (first) {
+            const earlier = startWeightDate !== null && db.prepare('SELECT 1 FROM weight_entries WHERE user_id = ? AND id != ? AND date_unknown = 0 AND day < ? LIMIT 1').get(user.id, first.id, startWeightDate)
+            if (earlier) throw new HttpError(400, 'Das Startdatum darf nicht nach einer anderen Gewichtsmessung liegen.')
+            db.prepare('UPDATE weight_entries SET day = ?, date_unknown = ? WHERE id = ? AND user_id = ?').run(startWeightDate ?? today().day, startWeightDate === null ? 1 : 0, first.id, user.id)
+          }
+        }
+        db.prepare('UPDATE users SET name = ?, email = ?, height = ?, birth_date = ?, energy_formula = ?, activity_level = ?, step_goal = ? WHERE id = ?')
+          .run(profile.name, profile.email, profile.height, birthDate, energyFormula, activityLevel, stepGoal, user.id)
+        if (stepGoal !== user.stepGoal) {
+          db.prepare(`INSERT INTO step_goal_history (user_id, week, goal) VALUES (?, ?, ?)
+            ON CONFLICT(user_id, week) DO UPDATE SET goal = excluded.goal`).run(user.id, weekStart(today().day), stepGoal)
+        }
+        db.exec('COMMIT')
+      } catch (error) { db.exec('ROLLBACK'); throw error }
+      return respond(res, 200, { user: userById(user.id) })
     }
     if (url.pathname === '/api/progress' && req.method === 'GET') return respond(res, 200, progressFor(requireUser(req).id))
+    if (url.pathname === '/api/statistics' && req.method === 'GET') return respond(res, 200, statisticsFor(requireUser(req).id))
     if (url.pathname === '/api/workout-selection' && req.method === 'PUT') {
       const user = requireUser(req)
       const input = await body(req)
@@ -258,11 +370,14 @@ const server = http.createServer(async (req, res) => {
           db.prepare('INSERT INTO daily_steps (user_id, day, count) VALUES (?, ?, ?) ON CONFLICT(user_id, day) DO UPDATE SET count = excluded.count').run(user.id, day, count)
         } else if (kind === 'weight') {
           const weight = boundedNumber(input.weight, 20, 500, 'das Gewicht in kg')
-          db.prepare('UPDATE users SET weight = ? WHERE id = ?').run(weight, user.id)
+          db.exec('BEGIN')
+          try { updateWeight(user, weight); db.exec('COMMIT') } catch (error) { db.exec('ROLLBACK'); throw error }
         } else if (kind === 'training') {
           const name = text(input.name, 'einen Trainingsnamen')
           const minutes = boundedNumber(input.minutes, 1, 1440, 'die Trainingsdauer in Minuten', true)
-          db.prepare('INSERT INTO daily_training (user_id, day, name, minutes) VALUES (?, ?, ?, ?)').run(user.id, day, name, minutes)
+          const activity = input.activity === undefined || input.activity === '' || input.activity === null ? null : input.activity
+          if (activity !== null && !trainingTypes.some(type => type.id === activity)) throw new HttpError(400, 'Bitte wähle eine gültige Trainingsart.')
+          db.prepare('INSERT INTO daily_training (user_id, day, name, minutes, activity) VALUES (?, ?, ?, ?, ?)').run(user.id, day, name, minutes, activity)
         } else if (kind === 'goals') {
           db.prepare('INSERT INTO goals (user_id, title) VALUES (?, ?)').run(user.id, text(input.title, 'ein Ziel'))
         } else {
@@ -276,7 +391,7 @@ const server = http.createServer(async (req, res) => {
             db.exec('COMMIT')
           } catch (error) { db.exec('ROLLBACK'); throw error }
         }
-        return respond(res, 200, dailyFor(user))
+        return respond(res, 200, { ...dailyFor(user), ...(kind === 'weight' ? { user: userById(user.id) } : {}) })
       }
       if (req.method === 'PATCH' && kind === 'goals' && id) {
         const input = await body(req)

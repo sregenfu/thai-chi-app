@@ -1,3 +1,5 @@
+import { homeWorkouts } from './homeWorkouts.js'
+
 export const durations = [5, 10, 15]
 
 export const programs = [
@@ -56,8 +58,8 @@ export const programs = [
       { title: 'Bewusst vorwärtsgehen', chinese: '缓慢向前走', pose: 'walk', level: 'Leicht', repeat: 'Ein kleiner Schritt', instruction: 'Setze einen Fuß in einem kleinen, bequemen Schritt nach vorne. Stelle ihn vollständig auf und verlagere erst dann langsam dein Gewicht. Wechsle bei jedem Schritt den Fuß.' },
       { title: 'Auf der Stelle gehen', chinese: '原地踏步', pose: 'walk', level: 'Leicht', repeat: 'Einmal links und rechts', instruction: 'Setze abwechselnd einen Fuß an Ort und Stelle leicht an und wieder ab. Gehe langsam und halte dich bei Bedarf an einer stabilen Stütze fest.' },
       { title: 'Fersen anheben', chinese: '提起脚跟', pose: 'stand', motion: 'heels', level: 'Leicht', repeat: 'Einmal heben und senken', instruction: 'Halte dich an einer stabilen Stütze fest. Hebe beide Fersen nur leicht und langsam an und senke sie wieder. Bleibe dabei sicher und atme ruhig.' },
-      { title: 'Seitwärts gehen', chinese: '侧步行走', pose: 'walk', level: 'Mittel', repeat: 'Ein Schritt zu jeder Seite', instruction: 'Mache einen kleinen Schritt zur Seite und stelle den anderen Fuß nach. Gehe dann in die andere Richtung. Nutze bei Bedarf eine stabile Stütze.' },
-      { title: 'Ferse aufsetzen', chinese: '脚跟着地', pose: 'walk', level: 'Mittel', repeat: 'Einmal links und rechts', instruction: 'Setze abwechselnd eine Ferse in einem kleinen Schritt nach vorne und stelle den Fuß langsam ab. Halte dich bei Bedarf fest.' },
+      { title: 'Seitwärts gehen', chinese: '侧步行走', pose: 'side-step-together', level: 'Mittel', repeat: 'Ein Schritt zu jeder Seite', instruction: 'Mache einen kleinen Schritt zur Seite und stelle den anderen Fuß nach. Gehe dann in die andere Richtung. Nutze bei Bedarf eine stabile Stütze.' },
+      { title: 'Ferse aufsetzen', chinese: '脚跟着地', pose: 'heel-tap', level: 'Mittel', repeat: 'Einmal links und rechts', instruction: 'Setze abwechselnd eine Ferse in einem kleinen Schritt nach vorne und stelle den Fuß langsam ab. Halte dich bei Bedarf fest.' },
       { title: 'Schritt und Gewicht zurück', chinese: '前步重心回移', pose: 'shift', level: 'Mittel', repeat: 'Einmal vor und zurück', instruction: 'Setze einen Fuß ein kleines Stück nach vorne. Verlagere das Gewicht sanft nach vorne und wieder zurück. Wechsle zwischendurch das vordere Bein und halte dich bei Bedarf fest.' },
       { title: 'Fuß abrollen', chinese: '脚掌滚动', pose: 'stand', motion: 'toes', level: 'Mittel', repeat: 'Einmal links und rechts', instruction: 'Rolle einen Fuß langsam von der Ferse zur Fußsohle ab, ohne dich weit nach vorne zu lehnen. Wechsle den Fuß und halte dich bei Bedarf fest.' },
       { title: 'Schritte mit lockeren Armen', chinese: '摆臂行走', pose: 'walk', level: 'Schwer', repeat: 'Ein Schritt mit jedem Fuß', instruction: 'Gehe kleine sichere Schritte auf einem freien Weg. Lass die Arme dabei entspannt und ohne Schwung mitgehen.' },
@@ -136,7 +138,7 @@ export const programs = [
       { title: 'Katze und Kuh im Vierfüßler (Marjaryasana-Bitilasana)', chinese: '猫牛式', pose: 'floor-table', level: 'Leicht', repeat: 'Einmal runden und lösen', instruction: 'Komme auf Hände und Knie; lege bei Bedarf eine gefaltete Decke unter die Knie. Runde den Rücken sanft und kehre in eine neutrale Rückenposition zurück. Drücke nicht in den Rücken hinein. Alternativ bleibe bei der sitzenden Variante.' },
       { title: 'Kindhaltung (Balasana)', chinese: '婴儿式', pose: 'floor-child', level: 'Leicht', repeat: 'Einmal einnehmen und lösen', instruction: 'Knie auf eine weiche Matte und setze das Gesäß Richtung Fersen, nur so weit es angenehm ist. Lege die Hände nach vorne und den Kopf auf ein Kissen oder lasse ihn angehoben. Bei Knie- oder Atembeschwerden auslassen.' },
       { title: 'Herabschauender Hund (Adho Mukha Svanasana)', chinese: '下犬式', pose: 'floor-dog', level: 'Mittel', repeat: 'Einmal aufrichten und lösen', instruction: 'Beginne im Vierfüßler und schiebe das Becken langsam nach hinten und oben. Knie dürfen gebeugt bleiben; Hände fest in die Matte drücken. Bei Handgelenk-, Schulter- oder Schwindelbeschwerden auslassen und im Kindstand pausieren.' },
-      { title: 'Kobra in kleiner Höhe (Bhujangasana)', chinese: '眼镜蛇式', pose: 'floor-prone', level: 'Mittel', repeat: 'Einmal anheben und ablegen', instruction: 'Lege dich auf den Bauch, Hände neben die Schultern. Drücke nur leicht in die Hände und hebe den Brustkorb ein kleines Stück; das Becken bleibt liegen. Nacken lang lassen, bei Beschwerden auslassen.' },
+      { title: 'Kobra in kleiner Höhe (Bhujangasana)', chinese: '眼镜蛇式', pose: 'floor-prone', motion: 'cobra', level: 'Mittel', repeat: 'Einmal anheben und ablegen', instruction: 'Lege dich auf den Bauch, Hände neben die Schultern. Drücke nur leicht in die Hände und hebe den Brustkorb ein kleines Stück; das Becken bleibt liegen. Nacken lang lassen, bei Beschwerden auslassen.' },
       { title: 'Sphinxhaltung (Salamba Bhujangasana)', chinese: '人面狮身式', pose: 'floor-prone', motion: 'sphinx', level: 'Leicht', repeat: 'Einmal aufrichten und lösen', instruction: 'Lege dich auf den Bauch und stütze die Unterarme bequem unter den Schultern ab. Hebe den Brustkorb nur so weit, wie es im unteren Rücken angenehm bleibt. Lege dich wieder ab, wenn Druck entsteht.' },
       { title: 'Heuschrecke vorbereitet (Salabhasana)', chinese: '蝗虫式准备', pose: 'floor-prone', motion: 'locust', level: 'Schwer', repeat: 'Einmal leicht anheben und lösen', instruction: 'Lege dich auf den Bauch und halte den Nacken lang. Spanne den Bauch sanft an und hebe wahlweise nur den Brustkorb oder nur ein Bein wenige Zentimeter an. Nicht ruckartig heben; bei Rückenbeschwerden auslassen.' },
       { title: 'Schulterbrücke (Setu Bandha Sarvangasana)', chinese: '桥式', pose: 'floor-bridge', level: 'Mittel', repeat: 'Einmal heben und senken', instruction: 'Lege dich auf den Rücken, stelle die Füße hüftbreit auf und lass die Arme neben dem Körper. Hebe das Becken langsam nur so weit an, wie es angenehm ist, und senke es kontrolliert wieder. Kopf und Nacken bleiben ruhig.' },
@@ -161,6 +163,7 @@ export const programs = [
       { title: 'Bequemer Sitz zum Abschluss (Sukhasana)', chinese: '简易坐收尾', pose: 'floor-seat', level: 'Leicht', repeat: 'Ein ruhiger Atemzug', instruction: 'Komme langsam in einen bequemen Sitz auf einer Decke oder auf einem Stuhl. Lass die Schultern locker und nimm einen natürlichen Atemzug. Stehe anschließend langsam und mit einer stabilen Stütze auf.' },
     ],
   },
+  ...homeWorkouts,
 ]
 
 export const workouts = programs.flatMap(program => durations.map(minutes => ({

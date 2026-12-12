@@ -4,7 +4,7 @@ import { durations, getWorkout, programs, selectedWorkout, workouts, workoutTitl
 
 test('each duration provides distinct named movements and keeps the original five-minute IDs', () => {
   for (const program of programs) {
-    assert.equal(program.steps.length, program.id === 'chair-yoga' ? 26 : 30)
+    assert.equal(program.steps.length, program.id === 'chair-yoga' ? 26 : program.defaultRepetitions ? 15 : 30)
     assert.equal(new Set(program.steps.map(step => step.title)).size, program.steps.length)
     assert.ok(program.chinese)
     for (const step of program.steps) {
@@ -93,4 +93,41 @@ test('standing and seated exercises specify their simplified movement', () => {
       assert.ok(step.motion, `${program.title}: ${step.title} has no movement`)
     }
   }
+})
+
+test('home programs support selection, progress IDs and an adaptable repetition suggestion above six', () => {
+  for (const id of ['gymnastik', 'krafttraining', 'tanzen']) {
+    const program = programs.find(item => item.id === id)
+    assert.ok(program)
+    assert.ok(program.defaultRepetitions > 6 && program.defaultRepetitions <= 12)
+    const workout = selectedWorkout(program, [0, 4, 14])
+    assert.equal(workout.minutes, 3)
+    assert.deepEqual(getWorkout(workout.id).steps, workout.steps)
+    assert.equal(workoutTitle(workout.id), `${program.title} · 3 Min.`)
+    assert.deepEqual(program.sections.map(section => section.start), [0, 3, 12])
+  }
+})
+
+test('walking, sideways steps and heel taps use different illustrations', () => {
+  const dance = programs.find(program => program.id === 'tanzen')
+  const illustration = title => dance.steps.find(step => step.title === title)?.pose
+  assert.equal(illustration('Im Takt auf der Stelle gehen'), 'walk')
+  assert.equal(illustration('Seitlicher Schritt und zurück'), 'side-step')
+  assert.equal(illustration('Schritt und Fuß heranstellen'), 'side-step-together')
+  assert.equal(illustration('Ferse zum Takt auftippen'), 'heel-tap')
+  const cobra = programs.find(program => program.id === 'yoga').steps.find(step => step.title.startsWith('Kobra'))
+  assert.equal(cobra.motion, 'cobra')
+})
+
+test('strength illustrations use optional dumbbells only for the weight exercises', () => {
+  const strength = programs.find(program => program.id === 'krafttraining')
+  const illustratedWithWeights = strength.steps.filter(step => step.dumbbells).map(step => step.title)
+  assert.deepEqual(illustratedWithWeights, [
+    'Bizeps beugen', 'Abwechselnd Bizeps beugen', 'Rudern im Sitzen',
+    'Arme nach vorne anheben', 'Seitliches Armheben klein', 'Hanteln seitlich halten',
+  ])
+  const rowing = selectedWorkout(strength, [5]).steps[0]
+  assert.equal(rowing.pose, 'sit-row')
+  assert.equal(rowing.motion, 'row')
+  assert.equal(rowing.dumbbells, true)
 })
