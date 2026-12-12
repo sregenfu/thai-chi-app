@@ -1,20 +1,19 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
-import { Activity, ArrowLeft, ArrowRight, Check, ChevronRight, CircleCheck, Footprints, Heart, History, LayoutDashboard, LogOut, Pause, PersonStanding, Play, ShieldCheck, Sparkles, Trophy, UserRound, Volume2, VolumeX } from '@lucide/vue'
+import { Activity, ArrowLeft, ArrowRight, Check, ChevronRight, CircleCheck, Footprints, Heart, History, LayoutDashboard, Pause, PersonStanding, Play, ShieldCheck, Sparkles, Trophy, UserRound, Volume2, VolumeX } from '@lucide/vue'
 import MovementFigure from './MovementFigure.vue'
 import DailyDashboard from './DailyDashboard.vue'
 import AchievementStats from './AchievementStats.vue'
 import { programs, selectedWorkout, workoutTitle } from './workouts.js'
 import { STEP_DURATION_MS, formatTime, remainingTime } from './timer.js'
 import { activityLevels } from './calories.js'
+import { localRequest } from './localStore.js'
 
-const user = ref(null)
+const user = ref({ name: 'Mein Profil', weight: null, height: null, birthDate: null, energyFormula: null, activityLevel: null, stepGoal: null, startWeight: null, startWeightDate: null, startWeightDateUnknown: false })
 const page = ref('dashboard')
 const activeWorkout = ref(null)
 const progress = ref({ steps: {}, selections: {}, completions: [], total: 0 })
-const authMode = ref('login')
-const form = reactive({ name: '', email: '', password: '', weight: '', height: '' })
-const profile = reactive({ name: '', email: '', startWeight: '', startWeightDate: '', weight: '', height: '', birthDate: '', energyFormula: '', activityLevel: '', stepGoal: '' })
+const profile = reactive({ name: 'Mein Profil', startWeight: '', startWeightDate: '', weight: '', height: '', birthDate: '', energyFormula: '', activityLevel: '', stepGoal: '' })
 const error = ref('')
 const notice = ref('')
 const busy = ref(false)
@@ -56,10 +55,7 @@ const elapsed = computed(() => stepIndex.value * STEP_DURATION_MS + STEP_DURATIO
 const repetitionsValid = computed(() => Number.isInteger(repetitions.value) && repetitions.value >= 2 && repetitions.value <= 12)
 
 async function request(url, options = {}) {
-  const response = await fetch(url, { credentials: 'same-origin', ...options, headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...options.headers } })
-  const data = await response.json()
-  if (!response.ok) throw new Error(data.error || `Anfrage fehlgeschlagen (${response.status}).`)
-  return data
+  return localRequest(url, options)
 }
 
 function clearMessages() { error.value = ''; notice.value = '' }
@@ -141,28 +137,7 @@ function numbers(source) {
   return { ...source, weight: source.weight === '' || source.weight === null ? null : Number(source.weight), height: source.height === '' || source.height === null ? null : Number(source.height) }
 }
 function copyProfile() {
-  Object.assign(profile, { name: user.value.name, email: user.value.email, startWeight: user.value.startWeight ?? '', startWeightDate: user.value.startWeightDate ?? '', weight: user.value.weight ?? '', height: user.value.height ?? '', birthDate: user.value.birthDate ?? '', energyFormula: user.value.energyFormula ?? '', activityLevel: user.value.activityLevel ?? '', stepGoal: user.value.stepGoal ?? '' })
-}
-async function authenticate() {
-  clearMessages(); busy.value = true
-  try {
-    const data = await request(`/api/${authMode.value === 'login' ? 'login' : 'register'}`, { method: 'POST', body: JSON.stringify(numbers(form)) })
-    user.value = data.user
-    form.password = ''
-    progress.value = await request('/api/progress')
-    copyProfile()
-    page.value = 'dashboard'
-  } catch (e) { error.value = e.message } finally { busy.value = false }
-}
-async function logout() {
-  clearMessages(); busy.value = true
-  try {
-    await request('/api/logout', { method: 'POST' })
-    workoutVersion += 1; stopTimer(); stopSpeech(); audioEnabled.value = false; user.value = null
-    progress.value = { steps: {}, selections: {}, completions: [], total: 0 }
-    Object.assign(form, { name: '', email: '', password: '', weight: '', height: '' })
-    page.value = 'dashboard'
-  } catch (e) { error.value = e.message } finally { busy.value = false }
+  Object.assign(profile, { name: user.value.name, startWeight: user.value.startWeight ?? '', startWeightDate: user.value.startWeightDate ?? '', weight: user.value.weight ?? '', height: user.value.height ?? '', birthDate: user.value.birthDate ?? '', energyFormula: user.value.energyFormula ?? '', activityLevel: user.value.activityLevel ?? '', stepGoal: user.value.stepGoal ?? '' })
 }
 function navigate(destination) {
   workoutVersion += 1; stopTimer(); stopSpeech(); clearMessages(); page.value = destination
@@ -266,7 +241,8 @@ onMounted(async () => {
   try {
     const result = await request('/api/session')
     user.value = result.user
-    if (user.value) { progress.value = await request('/api/progress'); copyProfile() }
+    progress.value = await request('/api/progress')
+    copyProfile()
   } catch (e) { error.value = e.message } finally { loading.value = false }
 })
 onUnmounted(() => {
@@ -278,29 +254,6 @@ onUnmounted(() => {
 
 <template>
   <div v-if="loading" class="loading">Einen Moment bitte …</div>
-  <div v-else-if="!user" class="auth-layout">
-    <div class="auth-story">
-      <div class="brand"><span class="brand-symbol">✦</span><span>still <i>&</i> stark<small>BEWEGUNG IN DEINEM TEMPO</small></span></div>
-      <div class="auth-story-content"><span class="eyebrow">ZEIT FÜR DICH</span><h1>Ein kleiner Schritt.<br><em>Ein gutes Gefühl.</em></h1><p>Entdecke sanfte Bewegung, finde deinen Rhythmus und schenke dir einen Moment der Ruhe.</p><div class="story-line"></div><span class="story-foot">TAI CHI &nbsp; · &nbsp; WALKING &nbsp; · &nbsp; STUHL YOGA &nbsp; · &nbsp; YOGA</span></div>
-      <MovementFigure pose="lift" />
-    </div>
-    <main class="auth-panel">
-      <div class="auth-card">
-        <span class="eyebrow">DEIN PERSÖNLICHER RAUM</span><h2>{{ authMode === 'login' ? 'Schön, dass du da bist.' : 'Beginne deine Reise.' }}</h2>
-        <p>{{ authMode === 'login' ? 'Melde dich an und mach dort weiter, wo du aufgehört hast.' : 'Erstelle dein lokales Profil. Gewicht und Größe sind freiwillig.' }}</p>
-        <div class="auth-tabs"><button :class="{ active: authMode === 'login' }" @click="authMode = 'login'; clearMessages()">Anmelden</button><button :class="{ active: authMode === 'register' }" @click="authMode = 'register'; clearMessages()">Konto erstellen</button></div>
-        <p v-if="error" class="alert error" role="alert">{{ error }}</p>
-        <form class="form-grid" @submit.prevent="authenticate">
-          <label v-if="authMode === 'register'">Dein Name<input v-model="form.name" required maxlength="80" autocomplete="name" placeholder="Wie dürfen wir dich nennen?"></label>
-          <label>E-Mail-Adresse<input v-model="form.email" type="email" required maxlength="254" autocomplete="email" placeholder="name@beispiel.de"></label>
-          <label>Passwort<input v-model="form.password" type="password" required :minlength="authMode === 'register' ? 10 : undefined" maxlength="256" :autocomplete="authMode === 'register' ? 'new-password' : 'current-password'" :placeholder="authMode === 'register' ? 'Mindestens 10 Zeichen' : 'Dein Passwort'"></label>
-          <div v-if="authMode === 'register'" class="form-row"><label>Gewicht in kg <small>freiwillig</small><input v-model="form.weight" type="number" min="20" max="500" step="0.1" placeholder="z. B. 70"></label><label>Größe in cm <small>freiwillig</small><input v-model="form.height" type="number" min="80" max="250" step="0.1" placeholder="z. B. 170"></label></div>
-          <button class="button button-gold wide" :disabled="busy">{{ authMode === 'login' ? 'Anmelden' : 'Konto erstellen' }} <ArrowRight :size="17" /></button>
-        </form>
-        <div class="privacy"><ShieldCheck :size="18" /><span>Deine Angaben bleiben auf diesem Computer. Sie sind lokal nicht verschlüsselt; das Passwort wird gehasht gespeichert.</span></div>
-      </div>
-    </main>
-  </div>
   <div v-else class="app-shell">
     <header class="app-header">
       <div class="brand"><span class="brand-symbol">✦</span><span>still <i>&</i> stark<small>BEWEGUNG IN DEINEM TEMPO</small></span></div>
@@ -310,7 +263,7 @@ onUnmounted(() => {
         <button :class="{ active: page === 'history' }" :aria-current="page === 'history' ? 'page' : undefined" @click="navigate('history')"><Trophy :size="19" /> Meine Erfolge</button>
         <button :class="{ active: page === 'profile' }" :aria-current="page === 'profile' ? 'page' : undefined" @click="navigate('profile')"><UserRound :size="18" /> Mein Profil</button>
       </nav>
-      <div class="header-account"><span>{{ user.name }}</span><button class="header-logout" :disabled="busy || selectionSaving" @click="logout"><LogOut :size="18" /> Abmelden</button></div>
+      <div class="header-account"><span>{{ user.name }}</span></div>
     </header>
     <div class="main-wrap">
       <main class="content">
@@ -392,7 +345,6 @@ onUnmounted(() => {
             <h2>Persönliche Angaben</h2>
             <p>Die Angaben zu Körpermaßen und Kalorienberechnung sind freiwillig.</p>
             <label>Dein Name<input v-model="profile.name" required maxlength="80" autocomplete="name"></label>
-            <label>E-Mail-Adresse<input v-model="profile.email" type="email" required maxlength="254" autocomplete="email"></label>
             <div class="form-row">
               <label>Startgewicht in kg <small>Erster Wert im Gewichtsverlauf</small><input v-model="profile.startWeight" type="number" min="20" max="500" step="0.1" :required="user.startWeight !== null"></label>
               <label>Startdatum <small>Freiwillig; leer lassen, wenn unbekannt</small><input v-model="profile.startWeightDate" type="date"></label>
@@ -406,7 +358,7 @@ onUnmounted(() => {
             <label>Formel für den Ruheumsatz <small>Die verwendete Formel bietet nur diese zwei Varianten. Ohne Auswahl wird kein Tagesumsatz berechnet.</small><select v-model="profile.energyFormula"><option value="">Nicht angegeben</option><option value="female">Weibliche Formel</option><option value="male">Männliche Formel</option></select></label>
             <label>Alltägliche Aktivität <small>Typische Bewegung ist darin bereits enthalten.</small><select v-model="profile.activityLevel"><option value="">Nicht angegeben</option><option v-for="level in activityLevels" :key="level.id" :value="level.id">{{ level.label }}</option></select></label>
             <button class="button button-gold" :disabled="busy">Änderungen speichern <Check :size="17" /></button>
-            <div class="privacy"><ShieldCheck :size="18" /><span>Die lokale Datenbank ist nicht verschlüsselt. Schütze den Zugang zu deinem Computer und sichere die Daten regelmäßig.</span></div>
+            <div class="privacy"><ShieldCheck :size="18" /><span>Alle Daten werden nur in diesem Browser auf diesem Gerät gespeichert. Browserdaten löschen kann auch die App-Daten entfernen.</span></div>
           </form>
         </template>
         <footer>STILL & STARK <span>✦</span> EIN MOMENT NUR FÜR DICH</footer>

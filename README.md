@@ -44,24 +44,13 @@ npm start
 
 Danach `http://127.0.0.1:5190` öffnen und ein lokales Konto erstellen. Zum Vorlesen vor dem Start **Vorlesen einschalten** wählen. Über **Deutsche Stimme** und **Sprechtempo** kann man die auf dem Gerät verfügbaren Stimmen ausprobieren. Ob männliche und weibliche Stimmen angeboten werden und wie natürlich sie klingen, hängt vom Browser und den installierten Stimmen ab. Der Text bleibt immer sichtbar.
 
-## Deployment (GitHub + Render)
+## Deployment (GitHub Pages)
 
-Für den Zugriff vom Handy kann die App als Web Service bei Render betrieben werden:
+Die App benötigt keine Datenbank, kein Login und keinen Render-Server. Alle persönlichen Daten werden im lokalen Speicher des jeweiligen Browsers gespeichert.
 
-1. Repository zu GitHub pushen.
-2. In Render: **New +** → **Web Service** → GitHub-Repo verbinden.
-3. Einstellungen:
-   - Runtime: `Node`
-   - Build Command: `npm install && npm run build`
-   - Start Command: `npm start`
-4. Umgebungsvariablen setzen:
-   - `NODE_ENV=production`
-   - optional `ALLOWED_HOSTS=<deine-render-domain>`
-5. Deploy starten und anschließend die erzeugte `https://...onrender.com`-URL am Handy öffnen.
+Das GitHub-Actions-Workflow erstellt aus `dist/` eine GitHub-Pages-Version. In den Repository-Einstellungen unter **Pages → Build and deployment** muss **GitHub Actions** als Quelle gewählt werden.
 
-Hinweis: Die SQLite-Daten liegen auf dem Server-Dateisystem. Ohne persistentes Volume können Daten bei Neustarts verloren gehen.
-
-Alternativ kann **Still & Stark** im Projektstarter gestartet und geöffnet werden. Vorherige Installation und Build sind weiterhin nötig. Läuft die App bereits separat, muss sie vor dem Start über den Projektstarter beendet werden, da beide denselben Port 5190 verwenden.
+Nach dem Push auf `main` erscheint die App nach Abschluss des Workflows unter der GitHub-Pages-Adresse des Repositorys.
 
 ## Daten und Datenschutz
 
