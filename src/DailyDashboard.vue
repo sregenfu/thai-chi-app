@@ -141,6 +141,6 @@ onUnmounted(() => {
       </div>
       <div v-else class="daily-column daily-results"><h3>Deine Ergebnisse</h3><p class="daily-hint">Tagesdaten nicht verfügbar.</p></div>
     </div>
-    <p class="daily-privacy"><Check :size="15" /> Deine Einträge werden lokal und unverschlüsselt in deinem Konto gespeichert. Kalorien sind Näherungswerte, keine Ernährungsempfehlung.</p>
+    <p class="daily-privacy"><Check :size="15" /> Deine Einträge werden nur in diesem Browser auf diesem Gerät gespeichert. Kalorien sind Näherungswerte, keine Ernährungsempfehlung.</p>
   </section>
 </template>

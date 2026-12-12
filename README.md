@@ -54,8 +54,6 @@ Nach dem Push auf `main` erscheint die App nach Abschluss des Workflows unter de
 
 ## Daten und Datenschutz
 
-Der Server lauscht nur auf diesem Computer. Name, E-Mail, freiwillige Körperdaten und Übungsfortschritt liegen in `data/taichi.sqlite`; diese Datenbank ist **nicht verschlüsselt**. Passwörter werden mit zufälligem Salt und scrypt gehasht, Sitzungen beim Serverneustart beendet. Schütze den Computerzugang und sichere den Datenordner privat. Ohne Sicherung gehen die Daten beim Löschen des Ordners verloren. Es gibt keinen Passwort-Zurücksetzen-Dienst.
-
-Die App ist nur für lokale Nutzung gedacht: GitHub Pages kann das statische Frontend ausliefern, aber weder diesen Server noch die Datenbank betreiben. Ein späterer Onlinebetrieb benötigt einen separaten sicheren Backend-Dienst, HTTPS, Datenschutz- und Sicherheitskonzept und eine neue Bereitstellung. Daten und `data/` nicht auf GitHub veröffentlichen.
+Die App verwendet kein Backend und speichert alle Daten im lokalen Speicher des jeweiligen Browsers. Es gibt keine Konten, keine Anmeldung und keine Gerätesynchronisation. Werden Browserdaten gelöscht oder ein anderer Browser bzw. ein anderes Gerät verwendet, sind die bisherigen Einträge nicht verfügbar.
 
 Die Übungen erfolgen freiwillig und ersetzen keine medizinische Beratung. Bei Schmerzen, Schwindel oder Unwohlsein pausieren; bei gesundheitlichen Fragen vorher ärztlichen Rat einholen.
