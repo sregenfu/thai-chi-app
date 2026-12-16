@@ -10,6 +10,45 @@ import { STEP_DURATION_MS, formatTime, remainingTime } from './timer.js'
 import { activityLevels } from './calories.js'
 import { localRequest } from './localStore.js'
 
+const fittedTitles = new WeakMap()
+const vFitExerciseTitle = {
+  mounted(element) {
+    const mobile = window.matchMedia('(max-width: 600px)')
+    const fit = () => {
+      element.style.fontSize = ''
+      if (!mobile.matches || !element.clientWidth) return
+      const fontSize = parseFloat(window.getComputedStyle(element).fontSize)
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      const textWidth = range.getBoundingClientRect().width
+      if (textWidth > element.clientWidth) {
+        element.style.fontSize = `${fontSize * (element.clientWidth - 1) / textWidth}px`
+      }
+    }
+    let parentWidth = 0
+    const observer = new ResizeObserver(entries => {
+      const width = entries[0].contentRect.width
+      if (width !== parentWidth) {
+        parentWidth = width
+        fit()
+      }
+    })
+    observer.observe(element.parentElement)
+    mobile.addEventListener('change', fit)
+    fittedTitles.set(element, { fit, observer, mobile })
+    fit()
+  },
+  updated(element) {
+    fittedTitles.get(element).fit()
+  },
+  unmounted(element) {
+    const { fit, observer, mobile } = fittedTitles.get(element)
+    observer.disconnect()
+    mobile.removeEventListener('change', fit)
+    fittedTitles.delete(element)
+  },
+}
+
 const user = ref({ name: 'Mein Profil', weight: null, height: null, birthDate: null, energyFormula: null, activityLevel: null, stepGoal: null, startWeight: null, startWeightDate: null, startWeightDateUnknown: false })
 const page = ref('dashboard')
 const activeWorkout = ref(null)
@@ -376,7 +415,7 @@ onUnmounted(() => {
               <div class="exercise-preview-copy">
                 <button type="button" class="exercise-preview-close" autofocus @click="closeExercisePreview">Schließen</button>
                 <span class="exercise-level exercise-preview-level" :class="`difficulty-${difficultyTone(selectionPreviewStep.level)}`">{{ selectionPreviewStep.level || 'Leicht' }}</span>
-                <h2 id="exercise-preview-title">{{ selectionPreviewStep.title }} <span class="chinese-name" lang="zh-Hans">{{ selectionPreviewStep.chinese }}</span></h2>
+                <h2 id="exercise-preview-title" v-fit-exercise-title>{{ selectionPreviewStep.title }} <span class="chinese-name" lang="zh-Hans">{{ selectionPreviewStep.chinese }}</span></h2>
                 <p>{{ selectionPreviewStep.instruction }}</p>
                 <button type="button" class="button button-outline" @click="closeExercisePreview">Zurück zur Auswahl</button>
               </div>
@@ -394,7 +433,7 @@ onUnmounted(() => {
           <div v-if="currentStep" class="workout-layout">
             <div class="illustration-panel"><span class="illustration-label">DEINE BEWEGUNG</span><CalisthenicsFigure v-if="activeProgram.id === 'calisthenics'" :illustration="currentStep.illustration" :motion="currentStep.motion" :title="currentStep.title" /><MovementFigure v-else :pose="currentStep.pose" :motion="currentStep.motion" :dumbbells="!!currentStep.dumbbells" /><span class="illustration-note">Schematische Darstellung – Anleitung beachten</span></div>
             <div class="instruction-panel">
-              <span class="eyebrow">ABSCHNITT {{ String(stepIndex + 1).padStart(2, '0') }}</span><h2>{{ currentStep.title }} <span class="chinese-name" lang="zh-Hans">{{ currentStep.chinese }}</span></h2><span class="exercise-level">{{ currentStep.level || 'Leicht' }}</span><p class="instruction">{{ currentStep.instruction }}</p>
+              <span class="eyebrow">ABSCHNITT {{ String(stepIndex + 1).padStart(2, '0') }}</span><h2 v-fit-exercise-title>{{ currentStep.title }} <span class="chinese-name" lang="zh-Hans">{{ currentStep.chinese }}</span></h2><span class="exercise-level">{{ currentStep.level || 'Leicht' }}</span><p class="instruction">{{ currentStep.instruction }}</p>
               <div class="timer-display" aria-label="Timer"><div><span>NOCH IN DIESEM ABSCHNITT</span><strong>{{ formatTime(remaining) }}</strong></div><div><span>EINHEITSZEIT</span><strong>{{ formatTime(Math.floor(elapsed / 1000) * 1000) }} <small>/ {{ formatTime(activeWorkout.minutes * STEP_DURATION_MS) }}</small></strong></div></div>
               <div class="repetition-setting"><label for="repetitions">Wiederholungen pro Bewegungsübung</label><input id="repetitions" v-model.number="repetitions" type="number" min="2" max="12" step="1" :disabled="workoutStarted" /><p>Wähle vor dem Start 2 bis 12 als Richtwert. <template v-if="repetitionsValid">Bei {{ repetitions }} sind es etwa {{ (60 / repetitions).toFixed(1).replace('.', ',') }} Sekunden pro Wiederholung.</template> Die App zählt deine Bewegungen nicht.</p><p v-if="currentStep.repeat"><strong>Eine Wiederholung:</strong> {{ currentStep.repeat }}. Bewege dich ruhig und nur so weit, wie es angenehm ist.</p><p v-else>Dieser Abschnitt dient dem Ankommen oder Ausklingen; hier musst du nichts zählen.</p></div>
               <div class="audio-controls"><button v-if="speechAvailable" class="audio-toggle" :aria-pressed="audioEnabled" @click="toggleAudio"><Volume2 v-if="audioEnabled" :size="18" /><VolumeX v-else :size="18" /> {{ audioEnabled ? 'Vorlesen an' : 'Vorlesen einschalten' }}</button><button v-if="speechAvailable && audioEnabled && workoutStarted" class="audio-replay" @click="speaking ? stopSpeech() : speakStep()"><Pause v-if="speaking" :size="16" /><Play v-else :size="16" /> {{ speaking ? 'Stoppen' : 'Erneut anhören' }}</button><p v-if="!speechAvailable">Sprachausgabe ist in diesem Browser nicht verfügbar.</p></div>

@@ -1075,11 +1075,16 @@ body {
   .instruction-panel {
     min-width: 0;
   }
-  .workout-heading h1,
-  .instruction-panel h2 {
+  .workout-heading h1 {
     max-width: 100%;
     overflow-wrap: anywhere;
     hyphens: auto;
+  }
+  .instruction-panel h2,
+  .exercise-preview-copy h2 {
+    width: 100%;
+    max-width: 100%;
+    white-space: nowrap;
   }
   .illustration-panel {
     padding: 48px 12px 54px;
