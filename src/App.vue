@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { Activity, ArrowLeft, ArrowRight, Check, ChevronRight, CircleCheck, Footprints, Heart, History, LayoutDashboard, Pause, PersonStanding, Play, ShieldCheck, Sparkles, Trophy, UserRound, Volume2, VolumeX } from '@lucide/vue'
 import MovementFigure from './MovementFigure.vue'
+import CalisthenicsFigure from './CalisthenicsFigure.vue'
 import DailyDashboard from './DailyDashboard.vue'
 import AchievementStats from './AchievementStats.vue'
 import { programs, selectedWorkout, workoutTitle } from './workouts.js'
@@ -29,7 +30,7 @@ const timerRunning = ref(false)
 const remaining = ref(STEP_DURATION_MS)
 const workoutStarted = ref(false)
 const previewIndex = ref(null)
-const workoutPanel = ref(null)
+const previewDialog = ref(null)
 let deadline = 0
 let timerId = null
 let workoutVersion = 0
@@ -38,7 +39,7 @@ const speechAvailable = typeof window !== 'undefined' && 'speechSynthesis' in wi
 const stepIndex = computed(() => progress.value.steps[activeWorkout.value?.id] ?? 0)
 const currentStep = computed(() => activeWorkout.value?.steps[stepIndex.value])
 const activeProgram = computed(() => programs.find(program => program.id === activeWorkout.value?.programId))
-const displayedStep = computed(() => previewIndex.value === null ? currentStep.value : activeProgram.value?.steps[previewIndex.value])
+const selectionPreviewStep = computed(() => previewIndex.value === null ? null : activeProgram.value?.steps[previewIndex.value])
 const exerciseSections = computed(() => {
   const program = activeProgram.value
   if (!program) return []
@@ -53,6 +54,12 @@ const germanVoices = computed(() => voices.value.filter(voice => /^de(?:-|_|$)/i
 const selectedVoiceMissing = computed(() => selectedVoice.value && !germanVoices.value.some(voice => voice.voiceURI === selectedVoice.value))
 const elapsed = computed(() => stepIndex.value * STEP_DURATION_MS + STEP_DURATION_MS - remaining.value)
 const repetitionsValid = computed(() => Number.isInteger(repetitions.value) && repetitions.value >= 2 && repetitions.value <= 12)
+
+function difficultyTone(level) {
+  if (level === 'Mittel') return 'medium'
+  if (level === 'Schwer') return 'hard'
+  return 'easy'
+}
 
 async function request(url, options = {}) {
   return localRequest(url, options)
@@ -146,24 +153,41 @@ function navigate(destination) {
 }
 function openWorkout(program) {
   if (program.defaultRepetitions && repetitions.value === 6) repetitions.value = program.defaultRepetitions
-  const indices = progress.value.selections[program.id] ?? [0, 1, 2, 3, 4]
-  activeWorkout.value = selectedWorkout(program, indices)
+  const indices = progress.value.selections[program.id] ?? Array.from({ length: Math.min(5, program.steps.length) }, (_, index) => index)
+  const workout = selectedWorkout(program, indices)
+  if (!workout) {
+    error.value = 'Die gespeicherte Übungsauswahl ist ungültig. Bitte wähle die Übungen erneut.'
+    return
+  }
+  activeWorkout.value = workout
   remaining.value = STEP_DURATION_MS
   workoutStarted.value = false
   previewIndex.value = null
-  navigate('workout')
+  navigate('selection')
 }
-async function previewExercise(index) {
-  if (workoutStarted.value) return
+async function openExercisePreview(index) {
+  if (!activeProgram.value?.steps[index]) {
+    error.value = 'Die ausgewählte Übung ist nicht verfügbar.'
+    return
+  }
   previewIndex.value = index
   await nextTick()
-  workoutPanel.value?.scrollIntoView({ block: 'start', behavior: 'auto' })
+  if (!previewDialog.value) {
+    previewIndex.value = null
+    error.value = 'Die Übungsvorschau konnte nicht geöffnet werden.'
+    return
+  }
+  previewDialog.value.showModal()
+}
+function closeExercisePreview() {
+  previewDialog.value?.close()
+  previewIndex.value = null
 }
 async function updateSelection(indices) {
-  if (selectionSaving.value || workoutStarted.value || busy.value) return
+  if (selectionSaving.value || workoutStarted.value || busy.value) return false
   const program = activeProgram.value
   const workout = selectedWorkout(program, indices)
-  if (!workout) { error.value = 'Die gewählte Übungsauswahl ist ungültig.'; return }
+  if (!workout) { error.value = 'Die gewählte Übungsauswahl ist ungültig.'; return false }
   const previous = activeWorkout.value
   const previousSelection = progress.value.selections[program.id]
   selectionSaving.value = true
@@ -173,12 +197,30 @@ async function updateSelection(indices) {
   clearMessages()
   try {
     await request('/api/workout-selection', { method: 'PUT', body: JSON.stringify({ program: program.id, indices: workout.indices }) })
+    return true
   } catch (e) {
     if (previousSelection === undefined) delete progress.value.selections[program.id]
     else progress.value.selections[program.id] = previousSelection
     if (activeWorkout.value?.programId === program.id) activeWorkout.value = previous
     error.value = `Die Übungsauswahl konnte nicht gespeichert werden: ${e.message}`
+    return false
   } finally { selectionSaving.value = false }
+}
+async function continueToWorkout() {
+  if (selectionSaving.value || busy.value) return
+  const workout = activeWorkout.value
+  if (!workout?.id || !workout.steps.length) {
+    error.value = 'Bitte wähle mindestens eine Bewegung aus.'
+    return
+  }
+  const savedIndices = progress.value.selections[activeProgram.value.id]
+  const selectionIsSaved = Array.isArray(savedIndices)
+    && savedIndices.length === workout.indices.length
+    && savedIndices.every((index, position) => index === workout.indices[position])
+  if (!selectionIsSaved && !await updateSelection(workout.indices)) return
+  remaining.value = STEP_DURATION_MS
+  workoutStarted.value = false
+  navigate('workout')
 }
 function firstExercises(minutes) {
   return Array.from({ length: minutes }, (_, index) => index)
@@ -258,74 +300,109 @@ onUnmounted(() => {
     <header class="app-header">
       <div class="brand"><span class="brand-symbol">✦</span><span>still <i>&</i> stark<small>BEWEGUNG IN DEINEM TEMPO</small></span></div>
       <nav class="main-nav" aria-label="Hauptnavigation">
-        <button :class="{ active: page === 'dashboard' }" :aria-current="page === 'dashboard' ? 'page' : undefined" @click="navigate('dashboard')"><LayoutDashboard :size="19" /> Übersicht</button>
-        <button :class="{ active: page === 'programs' || page === 'workout' || page === 'finished' }" :aria-current="['programs', 'workout', 'finished'].includes(page) ? 'page' : undefined" @click="navigate('programs')"><PersonStanding :size="19" /> Übungen</button>
-        <button :class="{ active: page === 'history' }" :aria-current="page === 'history' ? 'page' : undefined" @click="navigate('history')"><Trophy :size="19" /> Meine Erfolge</button>
-        <button :class="{ active: page === 'profile' }" :aria-current="page === 'profile' ? 'page' : undefined" @click="navigate('profile')"><UserRound :size="18" /> Mein Profil</button>
+        <button aria-label="Übersicht" title="Übersicht" :class="{ active: page === 'dashboard' }" :aria-current="page === 'dashboard' ? 'page' : undefined" @click="navigate('dashboard')"><LayoutDashboard :size="19" aria-hidden="true" /><span class="main-nav-label">Übersicht</span></button>
+        <button aria-label="Übungen" title="Übungen" :class="{ active: page === 'programs' || page === 'selection' || page === 'workout' || page === 'finished' }" :aria-current="['programs', 'selection', 'workout', 'finished'].includes(page) ? 'page' : undefined" @click="navigate('programs')"><PersonStanding :size="19" aria-hidden="true" /><span class="main-nav-label">Übungen</span></button>
+        <button aria-label="Meine Erfolge" title="Meine Erfolge" :class="{ active: page === 'history' }" :aria-current="page === 'history' ? 'page' : undefined" @click="navigate('history')"><Trophy :size="19" aria-hidden="true" /><span class="main-nav-label">Meine Erfolge</span></button>
+        <button aria-label="Mein Profil" title="Mein Profil" :class="{ active: page === 'profile' }" :aria-current="page === 'profile' ? 'page' : undefined" @click="navigate('profile')"><UserRound :size="18" aria-hidden="true" /><span class="main-nav-label">Mein Profil</span></button>
       </nav>
       <div class="header-account"><span>{{ user.name }}</span></div>
     </header>
     <div class="main-wrap">
       <main class="content">
         <p v-if="error" class="alert error" role="alert">{{ error }}</p><p v-if="notice" class="alert success" role="status">{{ notice }}</p>
-        <DailyDashboard v-if="['dashboard', 'programs', 'workout', 'finished'].includes(page)" :request="request" :user="user" :completed-count="progress.total" @weight-changed="user = $event; copyProfile()">
+        <DailyDashboard v-if="['dashboard', 'programs', 'selection', 'workout', 'finished'].includes(page)" :request="request" :user="user" :completed-count="progress.total" :focused="page !== 'dashboard'" :show-mobile-tabs="page === 'dashboard'" @weight-changed="user = $event; copyProfile()">
         <template v-if="page === 'dashboard'">
-          <div class="section-intro"><div><span class="eyebrow">DEIN PERSÖNLICHER RAUM</span><h1>Hallo, <em>{{ user.name }}.</em></h1><p>Schön, dass du dir heute Zeit für dich nimmst.</p></div><div class="date-mark">BEWEGUNG<br><strong>MIT GEFÜHL</strong></div></div>
-          <section class="hero-card"><div class="hero-copy"><span class="eyebrow light">DEIN MOMENT DER RUHE</span><h2>Finde deine<br><em>innere Balance.</em></h2><p>Sanfte Bewegung, bewusste Schritte und Zeit nur für dich. Starte dort, wo es sich gut anfühlt.</p><button class="button button-gold" @click="navigate('programs')">Übungen entdecken <ArrowRight :size="17" /></button></div><div class="hero-art"><div class="art-orbit"></div><MovementFigure pose="lift" /><span>IN DEINEM TEMPO</span></div></section>
-          <section class="stats-row"><div><span class="stat-icon"><CircleCheck :size="20" /></span><div><strong>{{ progress.total }}</strong><small>Abgeschlossene Einheiten</small></div></div><div><span class="stat-icon"><Heart :size="20" /></span><div><strong>{{ programs.length }}</strong><small>Bewegungsarten</small></div></div><div><span class="stat-icon"><Footprints :size="20" /></span><div><strong>Dein Tempo</strong><small>Jeder Schritt zählt</small></div></div></section>
-          <div class="section-heading"><div><span class="eyebrow">FÜR DICH AUSGEWÄHLT</span><h2>Deine Bewegungen</h2></div><button class="text-link" @click="navigate('programs')">Alle Übungen <ArrowRight :size="16" /></button></div>
-          <div class="program-grid"><article v-for="(workout, index) in programs" :key="workout.id" class="program-card"><div class="program-card-top"><span class="program-icon"><Activity v-if="index === 0" :size="20" /><Footprints v-else-if="index === 1" :size="20" /><PersonStanding v-else-if="workout.id === 'yoga'" :size="20" /><Heart v-else :size="20" /></span><span class="card-number">0{{ index + 1 }}</span></div><span class="eyebrow">{{ workout.category }}</span><h3>{{ workout.title }} <span class="chinese-name" lang="zh-Hans">{{ workout.chinese }}</span></h3><p>{{ workout.description }}</p><div class="card-bottom"><span>1–{{ workout.steps.length }} Min. · frei wählbar</span><button :aria-label="`${workout.title} öffnen`" @click="openWorkout(workout)"><ArrowRight :size="18" /></button></div></article></div>
-          <div class="safety"><ShieldCheck :size="19" /><span>Bewege dich schmerzfrei und in deinem Tempo. Bei Schmerzen, Schwindel oder Unwohlsein pausiere. Bei gesundheitlichen Fragen kläre die Übungen vorher ärztlich ab.</span></div>
+          <div class="section-intro dashboard-intro"><div><span class="eyebrow">DEIN PERSÖNLICHER RAUM</span><h1>Hallo, <em>{{ user.name }}.</em></h1><p>Schön, dass du dir heute Zeit für dich nimmst.</p></div><div class="date-mark">BEWEGUNG<br><strong>MIT GEFÜHL</strong></div></div>
+          <section class="hero-card dashboard-hero"><div class="hero-copy"><span class="eyebrow light">DEIN MOMENT DER RUHE</span><h2>Finde deine<br><em>innere Balance.</em></h2><p>Sanfte Bewegung, bewusste Schritte und Zeit nur für dich. Starte dort, wo es sich gut anfühlt.</p><button class="button button-gold" @click="navigate('programs')">Übungen entdecken <ArrowRight :size="17" /></button></div><div class="hero-art"><div class="art-orbit"></div><MovementFigure pose="lift" /><span>IN DEINEM TEMPO</span></div></section>
+          <section class="stats-row dashboard-stats"><div><span class="stat-icon"><CircleCheck :size="20" /></span><div><strong>{{ progress.total }}</strong><small>Abgeschlossene Einheiten</small></div></div><div><span class="stat-icon"><Heart :size="20" /></span><div><strong>{{ programs.length }}</strong><small>Bewegungsarten</small></div></div><div><span class="stat-icon"><Footprints :size="20" /></span><div><strong>Dein Tempo</strong><small>Jeder Schritt zählt</small></div></div></section>
+          <div class="section-heading dashboard-movement-heading"><div><span class="eyebrow">FÜR DICH AUSGEWÄHLT</span><h2>Deine Bewegungen</h2></div><button class="text-link" @click="navigate('programs')">Alle Übungen <ArrowRight :size="16" /></button></div>
+          <div class="dashboard-movement-icons" role="group" aria-label="Bewegungsarten">
+            <button v-for="workout in programs" :key="workout.id" type="button" class="dashboard-movement-icon" :aria-label="`${workout.title} öffnen`" :title="workout.title" @click="openWorkout(workout)">
+              <CalisthenicsFigure v-if="workout.id === 'calisthenics'" :illustration="workout.steps[0].illustration" :motion="workout.steps[0].motion" :title="workout.steps[0].title" aria-hidden="true" />
+              <MovementFigure v-else :pose="workout.steps[0].pose" :motion="workout.steps[0].motion" :dumbbells="!!workout.steps[0].dumbbells" aria-hidden="true" />
+            </button>
+          </div>
+          <div class="program-grid dashboard-program-grid"><article v-for="(workout, index) in programs" :key="workout.id" class="program-card"><div class="program-card-top"><span class="program-icon"><Activity v-if="index === 0 || workout.id === 'calisthenics'" :size="20" /><Footprints v-else-if="index === 1" :size="20" /><PersonStanding v-else-if="workout.id === 'yoga'" :size="20" /><Heart v-else :size="20" /></span><span class="card-number">0{{ index + 1 }}</span></div><span class="eyebrow">{{ workout.category }}</span><h3>{{ workout.title }} <span class="chinese-name" lang="zh-Hans">{{ workout.chinese }}</span></h3><p>{{ workout.description }}</p><div class="card-bottom"><span>1–{{ workout.steps.length }} Min. · frei wählbar</span><button :aria-label="`${workout.title} öffnen`" @click="openWorkout(workout)"><ArrowRight :size="18" /></button></div></article></div>
+          <div class="safety dashboard-safety"><ShieldCheck :size="19" /><span>Bewege dich schmerzfrei und in deinem Tempo. Bei Schmerzen, Schwindel oder Unwohlsein pausiere. Bei gesundheitlichen Fragen kläre die Übungen vorher ärztlich ab.</span></div>
         </template>
         <template v-else-if="page === 'programs'">
           <div class="section-intro"><div><span class="eyebrow">ZEIT FÜR BEWEGUNG</span><h1>Finde deinen <em>Rhythmus.</em></h1><p>Wähle deine Bewegungen und ihre Anzahl bestimmt die Dauer. Jede Bewegung dauert eine Minute und die nächste startet automatisch.</p></div></div>
-          <div class="program-grid"><article v-for="(workout, index) in programs" :key="workout.id" class="program-card"><div class="program-card-top"><span class="program-icon"><Activity v-if="index === 0" :size="20" /><Footprints v-else-if="index === 1" :size="20" /><PersonStanding v-else-if="workout.id === 'yoga'" :size="20" /><Heart v-else :size="20" /></span><span class="card-number">0{{ index + 1 }}</span></div><span class="eyebrow">{{ workout.category }}</span><h3>{{ workout.title }} <span class="chinese-name" lang="zh-Hans">{{ workout.chinese }}</span></h3><p>{{ workout.description }}</p><div class="card-bottom"><span>1–{{ workout.steps.length }} Min. · frei wählbar</span><button :aria-label="`${workout.title} öffnen`" @click="openWorkout(workout)"><ArrowRight :size="18" /></button></div></article></div>
-          <div class="safety"><ShieldCheck :size="19" /><span>Die Illustrationen sind schematisch und ersetzen keine fachliche Anleitung. Nutze bei Bedarf eine stabile Stütze. Bei Schmerzen oder Schwindel pausieren.</span></div>
+          <div class="program-grid program-selection-grid"><article v-for="(workout, index) in programs" :key="workout.id" class="program-card"><div class="program-card-top"><span class="program-icon"><Activity v-if="index === 0 || workout.id === 'calisthenics'" :size="20" /><Footprints v-else-if="index === 1" :size="20" /><PersonStanding v-else-if="workout.id === 'yoga'" :size="20" /><Heart v-else :size="20" /></span><span class="card-number">0{{ index + 1 }}</span></div><span class="eyebrow">{{ workout.category }}</span><h3>{{ workout.title }} <span class="chinese-name" lang="zh-Hans">{{ workout.chinese }}</span></h3><p>{{ workout.description }}</p><div class="card-bottom"><span>1–{{ workout.steps.length }} Min. · frei wählbar</span><button :aria-label="`${workout.title} öffnen`" @click="openWorkout(workout)"><ArrowRight :size="18" /></button></div></article></div>
+        </template>
+        <template v-else-if="page === 'selection' && activeWorkout">
+          <button class="back-link selection-back-link" aria-label="Zurück zu den Bewegungsarten" title="Zurück zu den Bewegungsarten" @click="navigate('programs')"><ArrowLeft :size="16" /><span>Bewegungsarten</span></button>
+          <div class="workout-heading selection-heading"><div><span class="eyebrow">{{ activeProgram.category }}</span><h1>{{ activeProgram.title }} <span class="chinese-name" lang="zh-Hans">{{ activeProgram.chinese }}</span></h1><p>Wähle die Bewegungen für deine Einheit.</p></div><span class="step-badge">{{ activeWorkout.indices.length }} ausgewählt</span></div>
+          <div class="duration-setting">
+            <label for="selection-duration">Dauer der Einheit</label>
+            <select id="selection-duration" :value="activeWorkout.minutes" :disabled="busy || selectionSaving" @change="changeDuration">
+              <option v-if="!activeWorkout.minutes" :value="0" disabled>Keine Bewegung gewählt</option>
+              <option v-for="minutes in activeProgram.steps.length" :key="minutes" :value="minutes">{{ minutes }} {{ minutes === 1 ? 'Minute' : 'Minuten' }}{{ presetProgress(minutes) ? ` · Schritt ${presetProgress(minutes) + 1} offen` : '' }}</option>
+            </select>
+            <p>Bei der Minutenwahl werden zuerst so viele Bewegungen ausgewählt. Du kannst die Auswahl unten anpassen.</p>
+          </div>
+          <fieldset class="exercise-list exercise-selection" :disabled="busy || selectionSaving">
+            <legend class="exercise-legend">Bewegungen für {{ activeProgram.title }}</legend>
+            <p>Wähle mindestens eine Bewegung. Die kleine Figur zeigt die Haltung; die Anleitung hörst du während der Einheit.</p>
+            <section v-for="section in exerciseSections" :key="section.start" class="exercise-section">
+              <h3 v-if="section.title">{{ section.title }}</h3>
+              <ol :start="section.start + 1">
+                <li v-for="{ step, index } in section.steps" :key="index" class="exercise-list-item-illustrated">
+                  <input :id="`selection-${activeProgram.id}-${index}`" type="checkbox" :checked="activeWorkout.indices.includes(index)" :aria-label="`${step.title} auswählen (${step.level || 'Leicht'})`" @change="toggleExercise(index, $event)">
+                  <button type="button" class="exercise-figure-preview" :class="`difficulty-${difficultyTone(step.level)}`" :aria-label="`${step.title} Vorschau öffnen (${step.level || 'Leicht'})`" aria-haspopup="dialog" :title="`${step.title} Vorschau öffnen`" @click="openExercisePreview(index)">
+                    <CalisthenicsFigure v-if="activeProgram.id === 'calisthenics'" class="exercise-list-figure" :illustration="step.illustration" :motion="step.motion" :title="step.title" />
+                    <MovementFigure v-else class="exercise-list-figure" :pose="step.pose" :motion="step.motion" :dumbbells="!!step.dumbbells" />
+                  </button>
+                  <div class="exercise-option-copy">
+                    <label class="exercise-option-label" :for="`selection-${activeProgram.id}-${index}`">{{ step.title }} <span class="chinese-name" lang="zh-Hans">{{ step.chinese }}</span></label>
+                    <div class="exercise-option-meta">
+                      <span class="exercise-level" :class="`difficulty-${difficultyTone(step.level)}`">{{ step.level || 'Leicht' }}</span>
+                      <button type="button" class="exercise-preview-link" :aria-label="`${step.title} kurz ansehen`" @click="openExercisePreview(index)">Kurz ansehen</button>
+                    </div>
+                  </div>
+                </li>
+              </ol>
+            </section>
+          </fieldset>
+          <div class="selection-actions">
+            <p v-if="!activeWorkout.steps.length" role="status">Bitte wähle mindestens eine Bewegung aus.</p>
+            <button class="button button-gold" :disabled="!activeWorkout.id || busy || selectionSaving" @click="continueToWorkout">Weiter zur Einheit <ArrowRight :size="17" /></button>
+          </div>
+          <dialog v-if="selectionPreviewStep" ref="previewDialog" class="exercise-preview-dialog" aria-labelledby="exercise-preview-title" @close="previewIndex = null" @click.self="closeExercisePreview">
+            <div class="exercise-preview-content">
+              <div class="exercise-preview-visual">
+                <CalisthenicsFigure v-if="activeProgram.id === 'calisthenics'" :illustration="selectionPreviewStep.illustration" :motion="selectionPreviewStep.motion" :title="selectionPreviewStep.title" />
+                <MovementFigure v-else :pose="selectionPreviewStep.pose" :motion="selectionPreviewStep.motion" :dumbbells="!!selectionPreviewStep.dumbbells" />
+              </div>
+              <div class="exercise-preview-copy">
+                <button type="button" class="exercise-preview-close" autofocus @click="closeExercisePreview">Schließen</button>
+                <span class="exercise-level exercise-preview-level" :class="`difficulty-${difficultyTone(selectionPreviewStep.level)}`">{{ selectionPreviewStep.level || 'Leicht' }}</span>
+                <h2 id="exercise-preview-title">{{ selectionPreviewStep.title }} <span class="chinese-name" lang="zh-Hans">{{ selectionPreviewStep.chinese }}</span></h2>
+                <p>{{ selectionPreviewStep.instruction }}</p>
+                <button type="button" class="button button-outline" @click="closeExercisePreview">Zurück zur Auswahl</button>
+              </div>
+            </div>
+          </dialog>
         </template>
         <template v-else-if="page === 'workout' && activeWorkout">
-          <button class="back-link" @click="navigate('programs')"><ArrowLeft :size="16" /> Alle Übungen</button>
+          <button class="back-link" @click="navigate(workoutStarted ? 'programs' : 'selection')"><ArrowLeft :size="16" /> {{ workoutStarted ? 'Alle Bewegungsarten' : 'Auswahl ändern' }}</button>
           <div class="workout-heading"><div><span class="eyebrow">{{ activeWorkout.category }}</span><h1>{{ activeWorkout.title }} <span class="chinese-name" lang="zh-Hans">{{ activeWorkout.chinese }}</span></h1><p>{{ activeWorkout.subtitle }} · {{ activeWorkout.duration }}</p></div><span v-if="currentStep" class="step-badge">SCHRITT {{ stepIndex + 1 }} / {{ activeWorkout.steps.length }}</span></div>
-          <div class="duration-setting"><label for="duration">Dauer der Einheit</label><select id="duration" :value="activeWorkout.minutes" :disabled="workoutStarted || busy || selectionSaving" @change="changeDuration"><option v-if="!activeWorkout.minutes" :value="0" disabled>Keine Bewegung gewählt</option><option v-for="minutes in activeProgram.steps.length" :key="minutes" :value="minutes">{{ minutes }} {{ minutes === 1 ? 'Minute' : 'Minuten' }}{{ presetProgress(minutes) ? ` · Schritt ${presetProgress(minutes) + 1} offen` : '' }}</option></select><button v-if="activeWorkout.minutes && activeWorkout.indices.some((index, position) => index !== position)" class="button button-outline" :disabled="workoutStarted || busy || selectionSaving" @click="updateSelection(firstExercises(activeWorkout.minutes))">Erste {{ activeWorkout.minutes }} auswählen</button><p>Bei der Minutenwahl werden die ersten Bewegungen ausgewählt. Unten kannst du sie ändern: Jede gewählte Bewegung dauert eine Minute.</p><p v-if="stepIndex && !workoutStarted">Diese Zusammenstellung wurde unterbrochen. Du setzt bei Schritt {{ stepIndex + 1 }} fort.</p><p v-if="selectionSaving" role="status">Übungsauswahl wird gespeichert …</p></div>
           <div v-if="activeProgram.id === 'chair-yoga'" class="safety"><ShieldCheck :size="19" /><span>Nutze einen stabilen Stuhl ohne Rollen, möglichst mit der Lehne an einer Wand. Halte dich im Stand sicher fest und atme weiter. Schwere Übungen sind optional; mache Pausen oder wähle leichtere Varianten. Bei Schmerzen, Schwindel oder Unsicherheit unterbrechen; bei gesundheitlichen Fragen vorher ärztlichen Rat einholen.</span></div>
           <div v-else-if="activeProgram.id === 'yoga'" class="safety"><ShieldCheck :size="19" /><span>Für Bodenübungen eine rutschfeste Matte und bei Bedarf ein Kissen verwenden. Gehe nur auf den Boden und stehe wieder auf, wenn das sicher möglich ist; nutze dafür eine stabile Stütze. Alternativen im Sitzen sind jederzeit in Ordnung. Bei Schmerzen, Schwindel oder Unwohlsein pausieren; schwere Varianten sind freiwillig.</span></div>
+          <div v-else-if="activeProgram.id === 'calisthenics'" class="safety"><ShieldCheck :size="19" /><span>Nutze für Bodenübungen eine rutschfeste Matte und genügend freien Platz. Springen ist optional; wähle leichtere Varianten und bewege dich nur so weit, wie es angenehm ist. Bei Schmerzen, Schwindel oder Unsicherheit unterbrechen; bei gesundheitlichen Fragen vorher ärztlichen Rat einholen.</span></div>
           <div v-else-if="activeProgram.defaultRepetitions" class="safety"><ShieldCheck :size="19" /><span>Beginne langsam und mache Pausen, auch vor Ablauf der Minute. Nutze einen stabilen Stuhl ohne Rollen und genügend freien Platz. <template v-if="activeProgram.id === 'krafttraining'">Beginne ohne Gewicht oder mit 0,5 kg; 1 kg nur, wenn die Bewegung gut kontrollierbar bleibt. Lege Hanteln vor Übungen mit Stütze sicher ab. Atme weiter und halte die Luft nicht an. </template>Bei Schmerzen, Schwindel oder Unsicherheit unterbrechen; bei gesundheitlichen Fragen vorher ärztlichen Rat einholen.</span></div>
           <div v-if="currentStep" class="step-progress" role="progressbar" :aria-valuenow="stepIndex" :aria-valuemax="activeWorkout.steps.length" aria-valuemin="0" aria-label="Abgeschlossene Schritte"><span :style="{ width: `${stepIndex / activeWorkout.steps.length * 100}%` }"></span></div>
-          <div v-if="displayedStep" ref="workoutPanel" class="workout-layout">
-            <div class="illustration-panel"><span class="illustration-label">DEINE BEWEGUNG</span><MovementFigure :pose="displayedStep.pose" :motion="displayedStep.motion" :dumbbells="!!displayedStep.dumbbells" /><span class="illustration-note">Schematische Darstellung – Anleitung beachten</span></div>
+          <div v-if="currentStep" class="workout-layout">
+            <div class="illustration-panel"><span class="illustration-label">DEINE BEWEGUNG</span><CalisthenicsFigure v-if="activeProgram.id === 'calisthenics'" :illustration="currentStep.illustration" :motion="currentStep.motion" :title="currentStep.title" /><MovementFigure v-else :pose="currentStep.pose" :motion="currentStep.motion" :dumbbells="!!currentStep.dumbbells" /><span class="illustration-note">Schematische Darstellung – Anleitung beachten</span></div>
             <div class="instruction-panel">
-              <span class="eyebrow">{{ previewIndex === null ? `ABSCHNITT ${String(stepIndex + 1).padStart(2, '0')}` : 'VORSCHAU · OHNE FORTSCHRITT' }}</span><h2>{{ displayedStep.title }} <span class="chinese-name" lang="zh-Hans">{{ displayedStep.chinese }}</span></h2><span class="exercise-level">{{ displayedStep.level || 'Leicht' }}</span><p class="instruction">{{ displayedStep.instruction }}</p>
-              <div v-if="previewIndex !== null" class="preview-actions"><p>Dies ist nur eine Vorschau. Die Auswahl und der Trainingsfortschritt bleiben unverändert.</p><button class="button button-outline" @click="previewIndex = null">{{ currentStep ? 'Zurück zur Einheit' : 'Vorschau schließen' }}</button></div>
-              <template v-else>
+              <span class="eyebrow">ABSCHNITT {{ String(stepIndex + 1).padStart(2, '0') }}</span><h2>{{ currentStep.title }} <span class="chinese-name" lang="zh-Hans">{{ currentStep.chinese }}</span></h2><span class="exercise-level">{{ currentStep.level || 'Leicht' }}</span><p class="instruction">{{ currentStep.instruction }}</p>
               <div class="timer-display" aria-label="Timer"><div><span>NOCH IN DIESEM ABSCHNITT</span><strong>{{ formatTime(remaining) }}</strong></div><div><span>EINHEITSZEIT</span><strong>{{ formatTime(Math.floor(elapsed / 1000) * 1000) }} <small>/ {{ formatTime(activeWorkout.minutes * STEP_DURATION_MS) }}</small></strong></div></div>
               <div class="repetition-setting"><label for="repetitions">Wiederholungen pro Bewegungsübung</label><input id="repetitions" v-model.number="repetitions" type="number" min="2" max="12" step="1" :disabled="workoutStarted" /><p>Wähle vor dem Start 2 bis 12 als Richtwert. <template v-if="repetitionsValid">Bei {{ repetitions }} sind es etwa {{ (60 / repetitions).toFixed(1).replace('.', ',') }} Sekunden pro Wiederholung.</template> Die App zählt deine Bewegungen nicht.</p><p v-if="currentStep.repeat"><strong>Eine Wiederholung:</strong> {{ currentStep.repeat }}. Bewege dich ruhig und nur so weit, wie es angenehm ist.</p><p v-else>Dieser Abschnitt dient dem Ankommen oder Ausklingen; hier musst du nichts zählen.</p></div>
               <div class="audio-controls"><button v-if="speechAvailable" class="audio-toggle" :aria-pressed="audioEnabled" @click="toggleAudio"><Volume2 v-if="audioEnabled" :size="18" /><VolumeX v-else :size="18" /> {{ audioEnabled ? 'Vorlesen an' : 'Vorlesen einschalten' }}</button><button v-if="speechAvailable && audioEnabled && workoutStarted" class="audio-replay" @click="speaking ? stopSpeech() : speakStep()"><Pause v-if="speaking" :size="16" /><Play v-else :size="16" /> {{ speaking ? 'Stoppen' : 'Erneut anhören' }}</button><p v-if="!speechAvailable">Sprachausgabe ist in diesem Browser nicht verfügbar.</p></div>
               <div v-if="speechAvailable" class="voice-settings"><label for="voice">Deutsche Stimme <small>(je nach Gerät auch männliche oder weibliche Stimmen)</small></label><select id="voice" v-model="selectedVoice" @change="changeVoice"><option value="">Automatisch · bevorzugt lokale Stimme</option><option v-if="selectedVoiceMissing" :value="selectedVoice" disabled>Gespeicherte Stimme nicht verfügbar</option><option v-for="voice in germanVoices" :key="voice.voiceURI" :value="voice.voiceURI">{{ voice.name }} · {{ voice.lang }}{{ voice.localService ? ' · lokal' : '' }}</option></select><p v-if="!germanVoices.length">Keine deutsche Stimme gemeldet. Die automatische Browserstimme kann trotzdem verfügbar sein.</p><div class="voice-rate"><label for="speech-rate">Sprechtempo: {{ Number(speechRate).toFixed(1).replace('.', ',') }}×</label><input id="speech-rate" v-model.number="speechRate" type="range" min="0.8" max="1.2" step="0.1"><button type="button" class="audio-replay" @click="speak('Hallo. So klingt meine Stimme für deine Übungen.')"><Volume2 :size="16" /> Stimme testen</button></div></div>
               <div class="step-actions"><p v-if="!workoutStarted">Drücke Start, wenn du bereit bist. Jeder Abschnitt dauert 60 Sekunden.</p><p v-else-if="busy">Der nächste Abschnitt wird gespeichert …</p><p v-else-if="timerRunning">Der nächste Abschnitt beginnt automatisch. Du kannst jederzeit pausieren.</p><p v-else>Der Timer ist pausiert. Dein aktueller Abschnitt bleibt erhalten.</p><button v-if="!timerRunning" class="button button-gold wide" :disabled="busy || selectionSaving" @click="startTimer"><Play :size="18" /> {{ workoutStarted ? 'Fortsetzen' : 'Einheit starten' }}</button><button v-else class="button button-outline wide" @click="pauseTimer"><Pause :size="18" /> Pause</button></div>
-              </template>
             </div>
           </div>
-          <p v-else class="exercise-empty">Wähle unten mindestens eine Bewegung aus, um die Einheit zu starten.</p>
-          <details class="exercise-list" open>
-            <summary>Bewegungen auswählen · {{ activeWorkout.minutes }} {{ activeWorkout.minutes === 1 ? 'Minute' : 'Minuten' }}</summary>
-            <p>Wähle Bewegungen ab oder hinzu. Tippe auf einen Namen, um die Bewegung oben anzusehen. Die gewählten Bewegungen werden in der angezeigten Reihenfolge geübt und gespeichert.</p>
-            <p>Wähle zum Einstieg Bewegungen zum Aufwärmen und zum Schluss einen ruhigen Abschluss. Die Stufen sind eine Orientierung; pausiere bei Bedarf und wähle leichtere Varianten.</p>
-            <p v-if="workoutStarted">Während der Einheit sind Auswahl und Vorschau gesperrt. Zum Ändern verlasse die Einheit; der Fortschritt dieser Zusammenstellung bleibt erhalten.</p>
-            <p>Tai-Chi-Formen werden hier vereinfacht geübt. Die chinesischen Namen der übrigen Bewegungen sind beschreibende Übersetzungen; Yoga stammt aus Indien.</p>
-            <fieldset :disabled="workoutStarted || busy || selectionSaving">
-              <legend class="exercise-legend">Bewegungen für {{ activeWorkout.title }}</legend>
-              <section v-for="section in exerciseSections" :key="section.start" class="exercise-section">
-                <h3 v-if="section.title">{{ section.title }}</h3>
-                <ol :start="section.start + 1">
-                  <li v-for="{ step, index } in section.steps" :key="index" :aria-current="activeWorkout.indices[stepIndex] === index ? 'step' : undefined">
-                    <input type="checkbox" :checked="activeWorkout.indices.includes(index)" :aria-label="`${step.title} auswählen`" @change="toggleExercise(index, $event)">
-                    <button type="button" class="exercise-preview" :aria-pressed="previewIndex === index" @click="previewExercise(index)">{{ step.title }} <span class="chinese-name" lang="zh-Hans">{{ step.chinese }}</span></button>
-                    <span class="exercise-level">{{ step.level || 'Leicht' }}</span>
-                  </li>
-                </ol>
-              </section>
-            </fieldset>
-          </details>
-          <div class="safety"><ShieldCheck :size="19" /><span>Die Animationen zeigen vereinfachte Grundhaltungen, nicht den vollständigen Ablauf jeder Übung. Lies oder höre die Beschreibung und bewege dich nur so weit, wie es angenehm ist. Bei Schmerzen, Schwindel oder Unsicherheit unterbrechen; bei gesundheitlichen Fragen vorher ärztlichen Rat einholen.</span></div>
+          <div class="safety"><ShieldCheck :size="19" /><span>Die Illustrationen zeigen vereinfachte Grundhaltungen, nicht den vollständigen Ablauf jeder Übung. Lies oder höre die Beschreibung und bewege dich nur so weit, wie es angenehm ist. Bei Schmerzen, Schwindel oder Unsicherheit unterbrechen; bei gesundheitlichen Fragen vorher ärztlichen Rat einholen.</span></div>
         </template>
         <template v-else-if="page === 'finished'">
           <section class="finished-card"><span class="finished-icon"><Check :size="28" /></span><span class="eyebrow">EINHEIT ABGESCHLOSSEN</span><h1>Deine Zeit <em>für dich.</em></h1><p>Die Zeit für {{ activeWorkout.title }} ist abgelaufen und die Einheit ist in deinen Erfolgen gespeichert. Die Wiederholungen wurden nicht automatisch gezählt.</p><div class="finished-actions"><button class="button button-gold" @click="navigate('history')">Meine Erfolge <ArrowRight :size="17" /></button><button class="button button-outline" @click="navigate('programs')">Weitere Übungen</button></div></section>
@@ -361,7 +438,7 @@ onUnmounted(() => {
             <div class="privacy"><ShieldCheck :size="18" /><span>Alle Daten werden nur in diesem Browser auf diesem Gerät gespeichert. Browserdaten löschen kann auch die App-Daten entfernen.</span></div>
           </form>
         </template>
-        <footer>STILL & STARK <span>✦</span> EIN MOMENT NUR FÜR DICH</footer>
+        <footer v-if="!['programs', 'selection', 'workout', 'finished'].includes(page)">STILL & STARK <span>✦</span> EIN MOMENT NUR FÜR DICH</footer>
       </main>
     </div>
   </div>

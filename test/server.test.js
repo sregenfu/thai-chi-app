@@ -271,7 +271,7 @@ test('local accounts isolate saved steps, completed workouts and profile data', 
     assert.equal((await api('/api/profile', { method: 'PUT', cookie: secondLogin.cookie, data: { ...secondProfile, startWeightDate: '' } })).data.user.startWeightDate, null)
     assert.equal((await api('/api/profile', { method: 'PUT', cookie: secondLogin.cookie, data: { ...secondProfile, startWeightDate: oldDay } })).data.user.startWeightDate, oldDay)
     assert.equal((await api('/api/session', { cookie: legacy.cookie })).data.user.startWeightDate, null)
-    for (const program of ['gymnastik', 'krafttraining', 'tanzen']) {
+    for (const program of ['gymnastik', 'krafttraining', 'tanzen', 'calisthenics']) {
       assert.equal((await api('/api/workout-selection', { method: 'PUT', cookie: secondLogin.cookie, data: { program, indices: [0, 4, 14] } })).status, 200)
       for (let step = 0; step < 3; step++) {
         const result = await api('/api/progress', { method: 'POST', cookie: secondLogin.cookie, data: { workout: `${program}-custom-0-4-14`, step } })
@@ -288,7 +288,7 @@ test('local accounts isolate saved steps, completed workouts and profile data', 
     assert.equal(reopened.data.user.startWeightDate, oldDay)
     assert.equal((await api('/api/statistics', { cookie: reopened.cookie })).data.weights[0].day, oldDay)
     const homeProgress = (await api('/api/progress', { cookie: reopened.cookie })).data
-    for (const program of ['gymnastik', 'krafttraining', 'tanzen']) {
+    for (const program of ['gymnastik', 'krafttraining', 'tanzen', 'calisthenics']) {
       assert.deepEqual(homeProgress.selections[program], [0, 4, 14])
       assert.ok(homeProgress.completions.some(item => item.workout === `${program}-custom-0-4-14`))
     }

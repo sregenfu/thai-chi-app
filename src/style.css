@@ -32,6 +32,7 @@
 .daily-center .hero-copy{padding:32px}
 .daily-center .stats-row>div{padding:16px 12px;gap:10px}
 .daily-center .stats-row strong{font-size:18px}
+.dashboard-movement-icons{display:none}
 @media(min-width:1001px){
   .daily-entry{position:relative}
   .daily-entry summary{gap:8px;padding:14px 10px}
@@ -51,8 +52,14 @@
 @media(max-width:700px){
   .app-header{padding:12px 18px}
   .header-account>span{display:none}
-  .main-nav button{padding:0 10px}
+  .main-nav{justify-content:space-around;gap:5px;overflow:visible}
+  .main-nav button{flex:1;min-width:44px;padding:0 6px}
+  .main-nav-label{display:none}
   .daily-columns{grid-template-columns:1fr;grid-template-areas:"center" "inputs" "results"}
+}
+@media(max-width:900px){
+  .header-account>span,
+  .main-nav-label{display:none}
 }
 
 /* Raised metal surfaces with restrained gold and silver highlights. */
@@ -94,8 +101,16 @@ body {
 .hero-card {
   background: linear-gradient(145deg, #414940, #252b26 60%, #343b32);
 }
-.hero-art, .illustration-panel {
+.hero-art {
   background: radial-gradient(circle at 42% 35%, #687064, #343d35 62%, #252b26);
+}
+.illustration-panel {
+  background: radial-gradient(circle at 42% 35%, #f5efe3, #ece2d0 62%, #dfd3bc);
+  color: #5f5545;
+}
+.illustration-panel .illustration-label,
+.illustration-panel .illustration-note {
+  color: #806e50;
 }
 .movement-figure .bamboo-metal {
   opacity: .48;
@@ -190,14 +205,41 @@ body {
 }
 .exercise-section ol { margin-top: 8px; }
 .exercise-level {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   margin: 0 0 8px 6px;
   padding: 3px 7px;
-  border: 1px solid #cdbb94;
+  border: 1px solid var(--difficulty-border, #cdbb94);
   border-radius: 3px;
-  background: #f2e7ce;
-  color: #594321;
+  background: var(--difficulty-background, #f2e7ce);
+  color: var(--difficulty-text, #594321);
   font: 700 10px "Segoe UI", sans-serif;
+}
+.exercise-level::before {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--difficulty-color, #987b4b);
+  content: "";
+}
+.difficulty-easy {
+  --difficulty-color: #287a3b;
+  --difficulty-border: #8dbb95;
+  --difficulty-background: #edf6ee;
+  --difficulty-text: #215a2e;
+}
+.difficulty-medium {
+  --difficulty-color: #bd6b08;
+  --difficulty-border: #dfb46f;
+  --difficulty-background: #fff3df;
+  --difficulty-text: #804600;
+}
+.difficulty-hard {
+  --difficulty-color: #b73932;
+  --difficulty-border: #d99791;
+  --difficulty-background: #fae9e7;
+  --difficulty-text: #862c27;
 }
 .instruction-panel > .exercise-level { margin-left: 0; }
 .exercise-list input {
@@ -442,4 +484,581 @@ body {
 }
 @media(max-width:700px) {
   .stats-charts { grid-template-columns: minmax(0, 1fr); }
+}
+.exercise-list-item-illustrated {
+  display: grid;
+  grid-template-columns: 16px clamp(56px, 8vw, 76px) minmax(0, 1fr);
+  align-items: center;
+  gap: 5px 9px;
+}
+.exercise-list-item-illustrated input {
+  margin: 0;
+  align-self: start;
+  margin-top: 6px;
+}
+.exercise-figure-preview {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(56px, 8vw, 76px);
+  height: clamp(50px, 7vw, 68px);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.exercise-figure-preview::after {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid #fffdfa;
+  border-radius: 50%;
+  background: var(--difficulty-color);
+  content: "";
+}
+.exercise-figure-preview:focus-visible {
+  outline: 3px solid #bd9952;
+  outline-offset: 3px;
+}
+.exercise-list-item-illustrated .exercise-list-figure {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.exercise-list-item-illustrated .movement-figure .figure-background {
+  display: none;
+}
+.exercise-option-copy {
+  display: grid;
+  grid-column: 3;
+  gap: 4px;
+  min-width: 0;
+}
+.exercise-option-label {
+  min-width: 0;
+  color: #4d554b;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.exercise-option-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.exercise-option-meta .exercise-level {
+  margin: 0;
+}
+.exercise-preview-link {
+  padding: 3px 0;
+  border: 0;
+  background: none;
+  color: #987b4b;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: underline;
+}
+.exercise-preview-dialog {
+  width: min(620px, calc(100vw - 32px));
+  max-width: 620px;
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid #d2c5a9;
+  background: #fffdfa;
+  color: #292d2a;
+  box-shadow: 0 18px 48px #181a1766;
+}
+.exercise-preview-dialog::backdrop {
+  background: #171a1680;
+  backdrop-filter: blur(2px);
+}
+.exercise-preview-content {
+  display: grid;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: 22px;
+  padding: 24px;
+}
+.exercise-preview-visual {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 230px;
+  background: radial-gradient(circle at 42% 35%, #f5efe3, #ece2d0 62%, #dfd3bc);
+}
+.exercise-preview-visual .movement-figure {
+  width: min(100%, 300px);
+  height: auto;
+}
+.exercise-preview-visual .calisthenics-figure {
+  width: 100%;
+  height: 230px;
+}
+.exercise-preview-copy {
+  position: relative;
+  min-width: 0;
+  padding-top: 34px;
+}
+.exercise-preview-close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 6px 9px;
+  border: 1px solid #ded7ca;
+  background: #fffdfa;
+  color: #594321;
+  font-size: 11px;
+}
+.exercise-preview-copy h2 {
+  margin: 10px 0;
+  font-size: clamp(24px, 3vw, 32px);
+  line-height: 1.2;
+}
+.exercise-preview-copy p {
+  margin-bottom: 18px;
+  color: #555e53;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.exercise-selection {
+  min-width: 0;
+}
+.selection-actions {
+  display: grid;
+  justify-items: end;
+  gap: 10px;
+  margin: 18px 0;
+}
+.selection-actions p {
+  color: #8f3931;
+  font-size: 12px;
+}
+.selection-actions .button {
+  min-width: min(100%, 240px);
+}
+.daily-section-focused > .section-heading,
+.daily-section-focused > .daily-privacy,
+.daily-section-focused .daily-inputs,
+.daily-section-focused .daily-results {
+  display: none;
+}
+.daily-section-focused .daily-columns {
+  display: block;
+}
+.daily-section-focused .daily-center {
+  width: 100%;
+  min-width: 0;
+}
+.daily-section-focused {
+  margin-bottom: 0;
+}
+@media(max-width:1024px) {
+  html:has(.daily-section-focused),
+  body:has(.daily-section-focused) {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  html:has(.daily-section-focused)::-webkit-scrollbar,
+  body:has(.daily-section-focused)::-webkit-scrollbar {
+    display: none;
+  }
+  .selection-heading > div > p,
+  .duration-setting > p,
+  .exercise-list > p {
+    display: none;
+  }
+  .selection-heading {
+    align-items: center;
+    margin: 4px 0 8px;
+  }
+  .selection-heading h1 {
+    margin: 0;
+    font-size: clamp(22px, 4vw, 28px);
+    line-height: 1.05;
+  }
+  .selection-heading .step-badge {
+    padding: 6px 8px;
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+  .selection-back-link {
+    width: 32px;
+    height: 32px;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid #e5dfd3;
+    background: #fffdfa;
+  }
+  .selection-back-link span,
+  .selection-heading .eyebrow,
+  .selection-heading .chinese-name {
+    display: none;
+  }
+  .exercise-legend {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .duration-setting {
+    gap: 6px;
+    margin-bottom: 8px;
+    padding: 8px 10px;
+  }
+  .exercise-list {
+    margin-top: 8px;
+    padding: 8px 10px;
+  }
+  .exercise-section h3 {
+    margin-top: 8px;
+    font-size: 16px;
+  }
+  .exercise-list ol {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(82px, 1fr));
+    gap: 4px 6px;
+    columns: initial;
+    column-gap: normal;
+    margin: 8px 0 0;
+    padding-left: 0;
+    list-style: none;
+  }
+  .exercise-list-item-illustrated {
+    grid-template-columns: 18px 48px;
+    min-height: 48px;
+    gap: 0 6px;
+    padding: 0;
+  }
+  .exercise-list-item-illustrated input {
+    width: 18px;
+    height: 18px;
+    align-self: center;
+    justify-self: center;
+    margin: 0;
+  }
+  .exercise-figure-preview {
+    width: 48px;
+    height: 48px;
+    padding: 2px;
+    border: 1px solid var(--difficulty-border);
+    border-radius: 8px;
+    background: var(--difficulty-background);
+  }
+  .exercise-option-copy {
+    display: none;
+  }
+}
+.exercise-preview-level {
+  margin: 0 0 8px;
+}
+@media(max-width:700px) {
+  .exercise-preview-dialog {
+    width: calc(100vw - 24px);
+    max-height: calc(100dvh - 24px);
+  }
+  .exercise-preview-content {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 16px;
+  }
+  .exercise-preview-visual {
+    min-height: 200px;
+  }
+  .exercise-preview-visual .movement-figure,
+  .exercise-preview-visual .calisthenics-figure {
+    width: 100%;
+    height: 200px;
+  }
+}
+.calisthenics-figure {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+}
+.calisthenics-figure img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform-origin: center 70%;
+  animation: calisthenics-figure-breathe 2.6s ease-in-out infinite alternate;
+}
+.illustration-panel .calisthenics-figure {
+  width: min(92%, 380px);
+  height: 270px;
+}
+.calisthenics-motion-squat-pulse img,
+.calisthenics-motion-squat-jump img,
+.calisthenics-motion-knee-drive img,
+.calisthenics-motion-wall-sit img {
+  animation-name: calisthenics-figure-squat;
+  animation-duration: 2.4s;
+}
+.calisthenics-motion-reverse-lunge img,
+.calisthenics-motion-mountain-climber img,
+.calisthenics-motion-donkey-kick img,
+.calisthenics-motion-plank-dip img {
+  animation-name: calisthenics-figure-shift;
+  animation-duration: 2.8s;
+}
+.calisthenics-motion-command-plank img,
+.calisthenics-motion-kneeling-pushup img,
+.calisthenics-motion-push-up img,
+.calisthenics-motion-bridge-hold img,
+.calisthenics-motion-toe-crunch img,
+.calisthenics-motion-dead-bug img,
+.calisthenics-motion-locust img {
+  animation-name: calisthenics-figure-lift;
+  animation-duration: 2.8s;
+}
+@keyframes calisthenics-figure-breathe {
+  from { transform: translateY(0); }
+  to { transform: translateY(-3px); }
+}
+@keyframes calisthenics-figure-squat {
+  0%, 100% { transform: translateY(-2px) scaleY(1); }
+  50% { transform: translateY(3px) scaleY(.96); }
+}
+@keyframes calisthenics-figure-shift {
+  0%, 100% { transform: translateX(-3px); }
+  50% { transform: translateX(3px); }
+}
+@keyframes calisthenics-figure-lift {
+  0%, 100% { transform: translateY(3px); }
+  50% { transform: translateY(-3px); }
+}
+.movement-figure .movement-illustration {
+  transform-box: view-box;
+  transform-origin: 160px 230px;
+  animation: movement-illustration-breathe 3s ease-in-out infinite alternate;
+}
+.movement-figure.movement-pose-walk .movement-illustration,
+.movement-figure.movement-pose-heel-tap .movement-illustration,
+.movement-figure.movement-pose-side-step .movement-illustration,
+.movement-figure.movement-pose-side-step-together .movement-illustration {
+  animation-name: movement-illustration-step;
+  animation-duration: 2.4s;
+}
+.movement-figure.movement-pose-shift .movement-illustration {
+  animation-name: movement-illustration-sway;
+}
+@keyframes movement-illustration-breathe {
+  from { transform: translateY(0); }
+  to { transform: translateY(-2px); }
+}
+@keyframes movement-illustration-step {
+  0%, 100% { transform: translateX(-2px); }
+  50% { transform: translateX(2px) translateY(-2px); }
+}
+@keyframes movement-illustration-sway {
+  from { transform: translateX(-3px); }
+  to { transform: translateX(3px); }
+}
+@media(prefers-reduced-motion:reduce) {
+  .movement-figure .movement-illustration { animation: none; }
+}
+.daily-mobile-tabs {
+  display: none;
+}
+@media(max-width:1024px) {
+  html:has(.daily-section-focused),
+  body:has(.daily-section-focused),
+  html:has(.daily-dashboard-overview),
+  body:has(.daily-dashboard-overview) {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  html:has(.daily-section-focused)::-webkit-scrollbar,
+  body:has(.daily-section-focused)::-webkit-scrollbar,
+  html:has(.daily-dashboard-overview)::-webkit-scrollbar,
+  body:has(.daily-dashboard-overview)::-webkit-scrollbar {
+    display: none;
+  }
+  .daily-dashboard-overview > .section-heading,
+  .dashboard-intro,
+  .dashboard-hero,
+  .dashboard-stats,
+  .dashboard-program-grid,
+  .dashboard-safety {
+    display: none;
+  }
+  .dashboard-movement-heading {
+    align-items: center;
+    margin: 0 0 8px;
+  }
+  .dashboard-movement-heading .eyebrow,
+  .dashboard-movement-heading .text-link {
+    display: none;
+  }
+  .dashboard-movement-heading h2 {
+    margin: 0;
+    font-size: 19px;
+  }
+  .dashboard-movement-icons {
+    display: grid;
+    grid-template-columns: repeat(4, 56px);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .dashboard-movement-icon {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    aspect-ratio: 1;
+    padding: 5px;
+    border: 1px solid #e3dccf;
+    border-radius: 7px;
+    background: #fffdfa;
+    color: #a18450;
+  }
+  .dashboard-movement-icon:hover {
+    background: #f0ebe1;
+  }
+  .dashboard-movement-icon .movement-figure,
+  .dashboard-movement-icon .calisthenics-figure {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .dashboard-movement-icon .figure-background {
+    display: none;
+  }
+  .daily-mobile-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .daily-mobile-tabs button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 42px;
+    border: 1px solid #ded7ca;
+    background: #fffdfa;
+    color: #6f756c;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .daily-mobile-tabs button.active {
+    border-color: #b3955c;
+    background: #eee7d9;
+    color: #55472f;
+  }
+  .daily-dashboard-overview .daily-columns {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "center" "inputs" "results";
+    gap: 12px;
+  }
+  .daily-dashboard-overview .daily-center { grid-area: center; }
+  .daily-dashboard-overview .daily-inputs { grid-area: inputs; }
+  .daily-dashboard-overview .daily-results { grid-area: results; }
+  .daily-dashboard-overview .daily-inputs > h3,
+  .daily-dashboard-overview .daily-results > h3 {
+    display: none;
+  }
+  .daily-dashboard-overview.mobile-input-page .daily-results,
+  .daily-dashboard-overview.mobile-results-page .daily-inputs {
+    display: none;
+  }
+}
+
+@media (min-width: 1025px) {
+  .exercise-list ol {
+    columns: 4;
+  }
+}
+
+@media (min-width: 1025px) and (max-width: 1399px) {
+  .exercise-list ol {
+    columns: 3;
+  }
+}
+
+@media (max-width: 900px) {
+  .daily-center .program-selection-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .program-selection-grid .program-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 34px;
+    grid-template-areas:
+      "top action"
+      "category category"
+      "title title";
+    align-content: start;
+    align-items: center;
+    gap: 7px 8px;
+    min-height: 0;
+    padding: 14px;
+  }
+  .program-selection-grid .program-card-top {
+    grid-area: top;
+    align-items: center;
+    margin: 0;
+  }
+  .program-selection-grid .program-icon {
+    width: 36px;
+    height: 36px;
+  }
+  .program-selection-grid .card-number,
+  .program-selection-grid .program-card p,
+  .program-selection-grid .card-bottom > span {
+    display: none;
+  }
+  .program-selection-grid .program-card h3 {
+    grid-area: title;
+    min-width: 0;
+    margin: 0;
+    font-size: 19px;
+    overflow-wrap: anywhere;
+    line-height: 1.2;
+  }
+  .program-selection-grid .eyebrow {
+    grid-area: category;
+    font-size: 8px;
+    letter-spacing: .12em;
+    overflow-wrap: anywhere;
+  }
+  .program-selection-grid .card-bottom {
+    grid-area: action;
+    margin: 0;
+    padding: 0;
+  }
+  .program-selection-grid .card-bottom button {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+@media (max-width: 600px) {
+  .program-selection-grid .program-card {
+    padding: 10px;
+  }
+  .program-selection-grid .program-card h3 {
+    font-size: 16px;
+  }
+  .program-selection-grid .program-icon {
+    width: 32px;
+    height: 32px;
+  }
+  .program-selection-grid .chinese-name {
+    display: none;
+  }
 }

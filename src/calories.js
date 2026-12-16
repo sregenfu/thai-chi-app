@@ -13,6 +13,7 @@ export const trainingTypes = [
   { id: 'yoga', label: 'Sanftes Yoga', met: 2.3 },
   { id: 'gymnastik', label: 'Leichte Gymnastik', met: 2.8 },
   { id: 'krafttraining', label: 'Krafttraining', met: 3.5 },
+  { id: 'calisthenics', label: 'Calisthenics', met: 3.8 },
   { id: 'tanzen', label: 'Tanzen', met: 3.5 },
 ]
 

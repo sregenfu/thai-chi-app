@@ -1,10 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { durations, getWorkout, programs, selectedWorkout, workouts, workoutTitle } from '../src/workouts.js'
 
 test('each duration provides distinct named movements and keeps the original five-minute IDs', () => {
   for (const program of programs) {
-    assert.equal(program.steps.length, program.id === 'chair-yoga' ? 26 : program.defaultRepetitions ? 15 : 30)
+    assert.equal(program.steps.length, program.id === 'chair-yoga' ? 26 : program.id === 'calisthenics' ? 16 : program.defaultRepetitions ? 15 : 30)
     assert.equal(new Set(program.steps.map(step => step.title)).size, program.steps.length)
     assert.ok(program.chinese)
     for (const step of program.steps) {
@@ -96,7 +97,7 @@ test('standing and seated exercises specify their simplified movement', () => {
 })
 
 test('home programs support selection, progress IDs and an adaptable repetition suggestion above six', () => {
-  for (const id of ['gymnastik', 'krafttraining', 'tanzen']) {
+  for (const id of ['gymnastik', 'krafttraining', 'tanzen', 'calisthenics']) {
     const program = programs.find(item => item.id === id)
     assert.ok(program)
     assert.ok(program.defaultRepetitions > 6 && program.defaultRepetitions <= 12)
@@ -106,6 +107,20 @@ test('home programs support selection, progress IDs and an adaptable repetition 
     assert.equal(workoutTitle(workout.id), `${program.title} · 3 Min.`)
     assert.deepEqual(program.sections.map(section => section.start), [0, 3, 12])
   }
+})
+
+test('Calisthenics has German instructions and a supplied image for every exercise', () => {
+  const calisthenics = programs.find(program => program.id === 'calisthenics')
+  assert.ok(calisthenics)
+  assert.equal(calisthenics.steps.length, 16)
+  assert.deepEqual(calisthenics.sections.map(section => section.title), ['Aufwärmen', 'Training', 'Bodenübungen & Ausklang'])
+  assert.ok(calisthenics.steps.every(step => step.instruction && step.pose && step.motion))
+  assert.equal(new Set(calisthenics.steps.map(step => step.illustration)).size, calisthenics.steps.length)
+  for (const step of calisthenics.steps) {
+    assert.ok(existsSync(new URL(`../public/calisthenics/${step.illustration}.png`, import.meta.url)), `${step.title} has no illustration file`)
+  }
+  assert.ok(calisthenics.steps.some(step => step.title === 'Bergsteiger'))
+  assert.ok(calisthenics.steps.some(step => step.title === 'Trizeps-Liegestütze'))
 })
 
 test('walking, sideways steps and heel taps use different illustrations', () => {

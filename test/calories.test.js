@@ -29,4 +29,5 @@ test('daily balance adds estimated steps and activities and subtracts recorded f
   assert.equal(dailyCalories({ ...user, activityLevel: null }, daily).balance, null)
   assert.equal(dailyCalories(user, { ...daily, steps: null }).steps, null)
   assert.equal(dailyCalories(user, { ...daily, workouts: [{ workout: 'unknown' }] }).workouts[0], null)
+  assert.ok(Math.abs(dailyCalories(user, { ...daily, workouts: [{ workout: 'calisthenics' }] }).workouts[0] - extraCalories(70, 5, 3.8)) < 1e-10)
 })

@@ -1,4 +1,5 @@
 import { homeWorkouts } from './homeWorkouts.js'
+import { calisthenicsWorkout } from './calisthenicsWorkouts.js'
 
 export const durations = [5, 10, 15]
 
@@ -164,6 +165,7 @@ export const programs = [
     ],
   },
   ...homeWorkouts,
+  calisthenicsWorkout,
 ]
 
 export const workouts = programs.flatMap(program => durations.map(minutes => ({
